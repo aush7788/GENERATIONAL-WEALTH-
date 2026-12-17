@@ -1,6 +1,5 @@
 package com.nifty50sip.app
 
-import android.app.DatePickerDialog
 import android.content.res.Configuration
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -25,12 +24,15 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -41,7 +43,9 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.lightColorScheme
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -631,6 +635,7 @@ private fun AdminUsersSection(ctx: android.content.Context) {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SipSimulatorSection(ctx: android.content.Context) {
     val allStocks = Nifty50Catalog.stocks
@@ -644,6 +649,8 @@ private fun SipSimulatorSection(ctx: android.content.Context) {
     var endYear by remember { mutableIntStateOf(2040) }
     var endMonth by remember { mutableIntStateOf(2) } // 2 = March
     var endDay by remember { mutableIntStateOf(31) }
+    var showStartPicker by remember { mutableStateOf(false) }
+    var showEndPicker by remember { mutableStateOf(false) }
 
     val totalMonthsToEnd = ((endYear - startYear) * 12 + (endMonth - startMonth)).coerceAtLeast(1)
     val years = (totalMonthsToEnd / 12.0).roundToInt().coerceAtLeast(1)
@@ -683,6 +690,72 @@ private fun SipSimulatorSection(ctx: android.content.Context) {
         "${result.totalSharesCount.toInt()} ${tr(ctx, R.string.shares_suffix)}"
     } else {
         "${String.format("%.2f", result.totalSharesCount)} ${tr(ctx, R.string.units_suffix)}"
+    }
+
+    if (showStartPicker) {
+        val initMillis = remember(startYear, startMonth, startDay) {
+            java.util.GregorianCalendar(java.util.TimeZone.getTimeZone("UTC")).apply {
+                set(startYear, startMonth, startDay, 12, 0, 0)
+            }.timeInMillis
+        }
+        val dpState = rememberDatePickerState(initialSelectedDateMillis = initMillis)
+        AlertDialog(
+            onDismissRequest = { showStartPicker = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    dpState.selectedDateMillis?.let { ms ->
+                        val cal = java.util.GregorianCalendar(java.util.TimeZone.getTimeZone("UTC")).apply {
+                            timeInMillis = ms
+                        }
+                        startYear = cal.get(java.util.Calendar.YEAR)
+                        startMonth = cal.get(java.util.Calendar.MONTH)
+                        startDay = cal.get(java.util.Calendar.DAY_OF_MONTH)
+                    }
+                    showStartPicker = false
+                }) {
+                    Text("OK")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showStartPicker = false }) {
+                    Text("Cancel")
+                }
+            },
+            text = { DatePicker(state = dpState) }
+        )
+    }
+
+    if (showEndPicker) {
+        val initMillis = remember(endYear, endMonth, endDay) {
+            java.util.GregorianCalendar(java.util.TimeZone.getTimeZone("UTC")).apply {
+                set(endYear, endMonth, endDay, 12, 0, 0)
+            }.timeInMillis
+        }
+        val dpState = rememberDatePickerState(initialSelectedDateMillis = initMillis)
+        AlertDialog(
+            onDismissRequest = { showEndPicker = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    dpState.selectedDateMillis?.let { ms ->
+                        val cal = java.util.GregorianCalendar(java.util.TimeZone.getTimeZone("UTC")).apply {
+                            timeInMillis = ms
+                        }
+                        endYear = cal.get(java.util.Calendar.YEAR)
+                        endMonth = cal.get(java.util.Calendar.MONTH)
+                        endDay = cal.get(java.util.Calendar.DAY_OF_MONTH)
+                    }
+                    showEndPicker = false
+                }) {
+                    Text("OK")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showEndPicker = false }) {
+                    Text("Cancel")
+                }
+            },
+            text = { DatePicker(state = dpState) }
+        )
     }
 
     Card(
@@ -844,15 +917,7 @@ private fun SipSimulatorSection(ctx: android.content.Context) {
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 OutlinedButton(
-                    onClick = {
-                        DatePickerDialog(
-                            ctx,
-                            { _, y, m, d ->
-                                startYear = y; startMonth = m; startDay = d
-                            },
-                            startYear, startMonth, startDay
-                        ).show()
-                    },
+                    onClick = { showStartPicker = true },
                     modifier = Modifier.weight(1f)
                 ) {
                     Text(
@@ -861,15 +926,7 @@ private fun SipSimulatorSection(ctx: android.content.Context) {
                     )
                 }
                 OutlinedButton(
-                    onClick = {
-                        DatePickerDialog(
-                            ctx,
-                            { _, y, m, d ->
-                                endYear = y; endMonth = m; endDay = d
-                            },
-                            endYear, endMonth, endDay
-                        ).show()
-                    },
+                    onClick = { showEndPicker = true },
                     modifier = Modifier.weight(1f)
                 ) {
                     Text(
