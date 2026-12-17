@@ -1,9 +1,9 @@
 package com.nifty50sip.app
 
+import android.content.res.Configuration
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -42,6 +42,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
@@ -59,14 +60,14 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.os.LocaleListCompat
 import com.nifty50sip.app.data.FirebaseAuthRepository
 import com.nifty50sip.app.data.Nifty50Catalog
 import com.nifty50sip.app.engine.SipEngine
@@ -103,8 +104,32 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private fun applyLanguageTag(tag: String) {
-    AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(tag))
+@Composable
+private fun LocalizedContextWrapper(
+    langTag: String,
+    content: @Composable (android.content.Context) -> Unit
+) {
+    val baseContext = LocalContext.current
+    val baseConfig = LocalConfiguration.current
+    val localizedContext = remember(langTag, baseContext, baseConfig) {
+        val locale = Locale(langTag)
+        Locale.setDefault(locale)
+        val cfg = Configuration(baseConfig).apply {
+            setLocale(locale)
+        }
+        baseContext.createConfigurationContext(cfg)
+    }
+    CompositionLocalProvider(
+        LocalContext provides localizedContext,
+        LocalConfiguration provides localizedContext.resources.configuration
+    ) {
+        content(localizedContext)
+    }
+}
+
+private fun tr(ctx: android.content.Context, resId: Int, vararg args: Any): String {
+    val raw = ctx.resources.getString(resId)
+    return if (args.isEmpty()) raw else String.format(Locale.getDefault(), raw, *args)
 }
 
 private fun formatInr(value: Double): String {
@@ -130,10 +155,7 @@ private fun LanguageSelectorBar(
         langs.forEach { (tag, label) ->
             FilterChip(
                 selected = selectedTag == tag,
-                onClick = {
-                    onSelect(tag)
-                    applyLanguageTag(tag)
-                },
+                onClick = { onSelect(tag) },
                 label = { Text(label, fontSize = 12.sp, fontWeight = FontWeight.SemiBold) },
                 modifier = Modifier.weight(1f)
             )
@@ -144,86 +166,79 @@ private fun LanguageSelectorBar(
 @Composable
 private fun RootApp() {
     val scope = rememberCoroutineScope()
-    val currentAppLocale = AppCompatDelegate.getApplicationLocales().toLanguageTags()
-    var langTag by remember {
-        mutableStateOf(
-            when {
-                currentAppLocale.startsWith("hi") -> "hi"
-                currentAppLocale.startsWith("en") -> "en"
-                else -> "gu"
-            }
-        )
-    }
+    var langTag by remember { mutableStateOf("gu") }
 
-    var checkingSession by remember { mutableStateOf(true) }
-    var isAuthenticated by remember { mutableStateOf(false) }
-    var isAdmin by remember { mutableStateOf(false) }
-    var blockedNotice by remember { mutableStateOf<String?>(null) }
+    LocalizedContextWrapper(langTag = langTag) { ctx ->
+        var checkingSession by remember { mutableStateOf(true) }
+        var isAuthenticated by remember { mutableStateOf(false) }
+        var isAdmin by remember { mutableStateOf(false) }
+        var blockedNotice by remember { mutableStateOf<String?>(null) }
 
-    val blockedMsg = stringResource(R.string.err_account_blocked)
+        val blockedMsg = tr(ctx, R.string.err_account_blocked)
 
-    LaunchedEffect(Unit) {
-        val uid = FirebaseAuthRepository.currentUid()
-        if (uid == null) {
-            isAuthenticated = false
-            isAdmin = false
-            checkingSession = false
-        } else if (FirebaseAuthRepository.isAdminUid(uid)) {
-            isAuthenticated = true
-            isAdmin = true
-            checkingSession = false
-        } else {
-            val profRes = FirebaseAuthRepository.getUserProfile(uid)
-            val prof = profRes.getOrNull()
-            if (prof != null && prof.status == "blocked") {
-                FirebaseAuthRepository.signOut()
+        LaunchedEffect(Unit) {
+            val uid = FirebaseAuthRepository.currentUid()
+            if (uid == null) {
                 isAuthenticated = false
                 isAdmin = false
-                blockedNotice = blockedMsg
+                checkingSession = false
+            } else if (FirebaseAuthRepository.isAdminUid(uid)) {
+                isAuthenticated = true
+                isAdmin = true
+                checkingSession = false
             } else {
-                isAuthenticated = true
-                isAdmin = false
-            }
-            checkingSession = false
-        }
-    }
-
-    if (checkingSession) {
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator(color = Color(0xFF0F4C3A))
-        }
-        return
-    }
-
-    if (!isAuthenticated) {
-        AuthScreen(
-            langTag = langTag,
-            onLangChange = { langTag = it },
-            externalError = blockedNotice,
-            onAuthenticated = { adminFlag ->
-                blockedNotice = null
-                isAdmin = adminFlag
-                isAuthenticated = true
-            }
-        )
-    } else {
-        MainSipWorkspace(
-            langTag = langTag,
-            onLangChange = { langTag = it },
-            isAdmin = isAdmin,
-            onLogout = {
-                scope.launch {
+                val profRes = FirebaseAuthRepository.getUserProfile(uid)
+                val prof = profRes.getOrNull()
+                if (prof != null && prof.status == "blocked") {
                     FirebaseAuthRepository.signOut()
                     isAuthenticated = false
                     isAdmin = false
+                    blockedNotice = blockedMsg
+                } else {
+                    isAuthenticated = true
+                    isAdmin = false
                 }
+                checkingSession = false
             }
-        )
+        }
+
+        if (checkingSession) {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(color = Color(0xFF0F4C3A))
+            }
+        } else if (!isAuthenticated) {
+            AuthScreen(
+                ctx = ctx,
+                langTag = langTag,
+                onLangChange = { langTag = it },
+                externalError = blockedNotice,
+                onAuthenticated = { adminFlag ->
+                    blockedNotice = null
+                    isAdmin = adminFlag
+                    isAuthenticated = true
+                }
+            )
+        } else {
+            MainSipWorkspace(
+                ctx = ctx,
+                langTag = langTag,
+                onLangChange = { langTag = it },
+                isAdmin = isAdmin,
+                onLogout = {
+                    scope.launch {
+                        FirebaseAuthRepository.signOut()
+                        isAuthenticated = false
+                        isAdmin = false
+                    }
+                }
+            )
+        }
     }
 }
 
 @Composable
 private fun AuthScreen(
+    ctx: android.content.Context,
     langTag: String,
     onLangChange: (String) -> Unit,
     externalError: String?,
@@ -243,10 +258,6 @@ private fun AuthScreen(
         if (externalError != null) errorMsg = externalError
     }
 
-    val errFill = stringResource(R.string.err_fill_fields)
-    val errConsent = stringResource(R.string.err_consent)
-    val errBlocked = stringResource(R.string.err_account_blocked)
-
     Scaffold { pad ->
         Column(
             modifier = Modifier
@@ -262,8 +273,8 @@ private fun AuthScreen(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
-                    Text(stringResource(R.string.app_name), color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                    Text(stringResource(R.string.auth_subtitle), color = Color(0xFFB7E4D3), fontSize = 13.sp)
+                    Text(tr(ctx, R.string.app_name), color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                    Text(tr(ctx, R.string.auth_subtitle), color = Color(0xFFB7E4D3), fontSize = 13.sp)
                 }
             }
 
@@ -276,13 +287,13 @@ private fun AuthScreen(
                 FilterChip(
                     selected = !isRegisterMode,
                     onClick = { isRegisterMode = false; errorMsg = null },
-                    label = { Text(stringResource(R.string.mode_login)) },
+                    label = { Text(tr(ctx, R.string.mode_login)) },
                     modifier = Modifier.weight(1f)
                 )
                 FilterChip(
                     selected = isRegisterMode,
                     onClick = { isRegisterMode = true; errorMsg = null },
-                    label = { Text(stringResource(R.string.mode_register)) },
+                    label = { Text(tr(ctx, R.string.mode_register)) },
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -293,20 +304,20 @@ private fun AuthScreen(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(stringResource(R.string.auth_title), fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    Text(tr(ctx, R.string.auth_title), fontWeight = FontWeight.Bold, fontSize = 16.sp)
 
                     if (isRegisterMode) {
                         OutlinedTextField(
                             value = fullName,
                             onValueChange = { fullName = it },
-                            label = { Text(stringResource(R.string.full_name_label)) },
+                            label = { Text(tr(ctx, R.string.full_name_label)) },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
                         )
                         OutlinedTextField(
                             value = phone,
                             onValueChange = { phone = it },
-                            label = { Text(stringResource(R.string.phone_label)) },
+                            label = { Text(tr(ctx, R.string.phone_label)) },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
@@ -316,7 +327,7 @@ private fun AuthScreen(
                     OutlinedTextField(
                         value = email,
                         onValueChange = { email = it },
-                        label = { Text(stringResource(R.string.email_label)) },
+                        label = { Text(tr(ctx, R.string.email_label)) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
@@ -325,7 +336,7 @@ private fun AuthScreen(
                     OutlinedTextField(
                         value = password,
                         onValueChange = { password = it },
-                        label = { Text(stringResource(R.string.password_label)) },
+                        label = { Text(tr(ctx, R.string.password_label)) },
                         visualTransformation = PasswordVisualTransformation(),
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
@@ -341,7 +352,7 @@ private fun AuthScreen(
                                 onCheckedChange = { consentChecked = it }
                             )
                             Text(
-                                text = stringResource(R.string.consent_text),
+                                text = tr(ctx, R.string.consent_text),
                                 fontSize = 12.sp,
                                 color = Color(0xFF475569),
                                 modifier = Modifier.weight(1f)
@@ -356,6 +367,10 @@ private fun AuthScreen(
                     Button(
                         onClick = {
                             errorMsg = null
+                            val errFill = tr(ctx, R.string.err_fill_fields)
+                            val errConsent = tr(ctx, R.string.err_consent)
+                            val errBlocked = tr(ctx, R.string.err_account_blocked)
+
                             if (email.isBlank() || password.length < 6 || (isRegisterMode && (fullName.isBlank() || phone.trim().length < 6))) {
                                 errorMsg = errFill
                                 return@Button
@@ -394,7 +409,7 @@ private fun AuthScreen(
                             CircularProgressIndicator(color = Color.White, modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
                         } else {
                             Text(
-                                text = if (isRegisterMode) stringResource(R.string.btn_register) else stringResource(R.string.btn_login),
+                                text = if (isRegisterMode) tr(ctx, R.string.btn_register) else tr(ctx, R.string.btn_login),
                                 fontWeight = FontWeight.Bold
                             )
                         }
@@ -407,6 +422,7 @@ private fun AuthScreen(
 
 @Composable
 private fun MainSipWorkspace(
+    ctx: android.content.Context,
     langTag: String,
     onLangChange: (String) -> Unit,
     isAdmin: Boolean,
@@ -434,14 +450,14 @@ private fun MainSipWorkspace(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(stringResource(R.string.app_name), color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                        Text(stringResource(R.string.subtitle_demo), color = Color(0xFFB7E4D3), fontSize = 12.sp)
+                        Text(tr(ctx, R.string.app_name), color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        Text(tr(ctx, R.string.subtitle_demo), color = Color(0xFFB7E4D3), fontSize = 12.sp)
                     }
                     OutlinedButton(
                         onClick = onLogout,
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
                     ) {
-                        Text(stringResource(R.string.logout), fontSize = 12.sp)
+                        Text(tr(ctx, R.string.logout), fontSize = 12.sp)
                     }
                 }
             }
@@ -456,22 +472,22 @@ private fun MainSipWorkspace(
                     FilterChip(
                         selected = activeTab == 0,
                         onClick = { activeTab = 0 },
-                        label = { Text(stringResource(R.string.tab_sip)) },
+                        label = { Text(tr(ctx, R.string.tab_sip)) },
                         modifier = Modifier.weight(1f)
                     )
                     FilterChip(
                         selected = activeTab == 1,
                         onClick = { activeTab = 1 },
-                        label = { Text(stringResource(R.string.tab_admin)) },
+                        label = { Text(tr(ctx, R.string.tab_admin)) },
                         modifier = Modifier.weight(1f)
                     )
                 }
             }
 
             if (isAdmin && activeTab == 1) {
-                AdminUsersSection()
+                AdminUsersSection(ctx = ctx)
             } else {
-                SipSimulatorSection()
+                SipSimulatorSection(ctx = ctx)
             }
 
             Spacer(modifier = Modifier.height(16.dp))
@@ -480,7 +496,7 @@ private fun MainSipWorkspace(
 }
 
 @Composable
-private fun AdminUsersSection() {
+private fun AdminUsersSection(ctx: android.content.Context) {
     val scope = rememberCoroutineScope()
     val clipboard = LocalClipboardManager.current
     var users by remember { mutableStateOf<List<RegisteredUserProfile>>(emptyList()) }
@@ -488,7 +504,7 @@ private fun AdminUsersSection() {
     var loading by remember { mutableStateOf(true) }
     var statusBanner by remember { mutableStateOf<String?>(null) }
 
-    val csvCopiedMsg = stringResource(R.string.csv_copied)
+    val csvCopiedMsg = tr(ctx, R.string.csv_copied)
 
     fun reload() {
         loading = true
@@ -523,18 +539,18 @@ private fun AdminUsersSection() {
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(stringResource(R.string.admin_title), fontWeight = FontWeight.Bold, fontSize = 17.sp, color = Color(0xFF0F4C3A))
-            Text(stringResource(R.string.admin_subtitle), fontSize = 12.sp, color = Color(0xFF64748B))
+            Text(tr(ctx, R.string.admin_title), fontWeight = FontWeight.Bold, fontSize = 17.sp, color = Color(0xFF0F4C3A))
+            Text(tr(ctx, R.string.admin_subtitle), fontSize = 12.sp, color = Color(0xFF64748B))
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(stringResource(R.string.total_users_fmt, users.size), fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                Text(stringResource(R.string.active_users_fmt, activeCount), fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = Color(0xFF0F7B55))
+                Text(tr(ctx, R.string.total_users_fmt, users.size), fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                Text(tr(ctx, R.string.active_users_fmt, activeCount), fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = Color(0xFF0F7B55))
             }
 
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
-                label = { Text(stringResource(R.string.search_users_label)) },
+                label = { Text(tr(ctx, R.string.search_users_label)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -542,17 +558,19 @@ private fun AdminUsersSection() {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(
                     onClick = {
-                        val sb = StringBuilder("Full Name,Phone,Email,Language,Status,Registered At\n")
+                        val sb = StringBuilder("Full Name,Phone,Email,Language,Status,Registered At
+")
                         filtered.forEach { u ->
                             val dt = if (u.registeredAt > 0) fmt.format(Date(u.registeredAt)) else ""
-                            sb.append("\"${u.fullName.replace("\"", "")}\",\"${u.phone}\",\"${u.email}\",${u.language},${u.status},\"$dt\"\n")
+                            sb.append(""${u.fullName.replace(""", "")}","${u.phone}","${u.email}",${u.language},${u.status},"$dt"
+")
                         }
                         clipboard.setText(AnnotatedString(sb.toString()))
                         statusBanner = csvCopiedMsg
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0F4C3A))
                 ) {
-                    Text(stringResource(R.string.export_csv), fontSize = 12.sp)
+                    Text(tr(ctx, R.string.export_csv), fontSize = 12.sp)
                 }
             }
 
@@ -563,7 +581,7 @@ private fun AdminUsersSection() {
             if (loading) {
                 CircularProgressIndicator(color = Color(0xFF0F4C3A), modifier = Modifier.padding(8.dp))
             } else if (filtered.isEmpty()) {
-                Text(stringResource(R.string.no_users_found), fontSize = 13.sp, color = Color(0xFF64748B))
+                Text(tr(ctx, R.string.no_users_found), fontSize = 13.sp, color = Color(0xFF64748B))
             } else {
                 filtered.forEach { u ->
                     val isBlocked = u.status == "blocked"
@@ -580,7 +598,7 @@ private fun AdminUsersSection() {
                             ) {
                                 Text(u.fullName.ifBlank { "-" }, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                                 Text(
-                                    text = if (isBlocked) stringResource(R.string.status_blocked) else stringResource(R.string.status_active),
+                                    text = if (isBlocked) tr(ctx, R.string.status_blocked) else tr(ctx, R.string.status_active),
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = if (isBlocked) Color(0xFFB91C1C) else Color(0xFF0F7B55)
@@ -600,7 +618,7 @@ private fun AdminUsersSection() {
                                     }
                                 }
                             ) {
-                                Text(stringResource(R.string.toggle_status), fontSize = 11.sp)
+                                Text(tr(ctx, R.string.toggle_status), fontSize = 11.sp)
                             }
                         }
                     }
@@ -611,9 +629,9 @@ private fun AdminUsersSection() {
 }
 
 @Composable
-private fun SipSimulatorSection() {
+private fun SipSimulatorSection(ctx: android.content.Context) {
     val allStocks = Nifty50Catalog.stocks
-    val selectedSymbols = remember { mutableStateListOf("TCS", "HDFCBANK", "ITC") }
+    val selectedSymbols = remember { mutableStateListOf("RELIANCE", "TCS", "HDFCBANK", "ICICIBANK", "INFY") }
     var monthlyText by remember { mutableStateOf("10000") }
     var years by remember { mutableIntStateOf(7) }
     var mode by remember { mutableStateOf(SimulationMode.BACKTEST) }
@@ -623,7 +641,8 @@ private fun SipSimulatorSection() {
     var stepUpPct by remember { mutableDoubleStateOf(0.0) }
     var reinvestDividend by remember { mutableStateOf(true) }
     var wholeSharesMode by remember { mutableStateOf(true) }
-    var showStockPicker by remember { mutableStateOf(false) }
+    var showStockPicker by remember { mutableStateOf(true) }
+    var stockSearch by remember { mutableStateOf("") }
 
     val selectedStocks = allStocks.filter { selectedSymbols.contains(it.symbol) }
     val avgRefYield = if (selectedStocks.isNotEmpty()) {
@@ -647,9 +666,9 @@ private fun SipSimulatorSection() {
     )
 
     val sharesFormatted = if (result.isWholeShares) {
-        "${result.totalSharesCount.toInt()} ${stringResource(R.string.shares_suffix)}"
+        "${result.totalSharesCount.toInt()} ${tr(ctx, R.string.shares_suffix)}"
     } else {
-        "${String.format("%.2f", result.totalSharesCount)} ${stringResource(R.string.units_suffix)}"
+        "${String.format("%.2f", result.totalSharesCount)} ${tr(ctx, R.string.units_suffix)}"
     }
 
     Card(
@@ -658,7 +677,7 @@ private fun SipSimulatorSection() {
         modifier = Modifier.fillMaxWidth()
     ) {
         Text(
-            text = stringResource(R.string.data_disclaimer),
+            text = tr(ctx, R.string.data_disclaimer),
             fontSize = 12.sp,
             color = Color(0xFF6B4F00),
             modifier = Modifier.padding(12.dp)
@@ -670,7 +689,7 @@ private fun SipSimulatorSection() {
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         SimulationMode.entries.forEach { m ->
-            val label = if (m == SimulationMode.BACKTEST) stringResource(R.string.mode_backtest) else stringResource(R.string.mode_forecast)
+            val label = if (m == SimulationMode.BACKTEST) tr(ctx, R.string.mode_backtest) else tr(ctx, R.string.mode_forecast)
             FilterChip(
                 selected = mode == m,
                 onClick = { mode = m },
@@ -689,9 +708,9 @@ private fun SipSimulatorSection() {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
                 text = if (mode == SimulationMode.BACKTEST)
-                    stringResource(R.string.est_value_past, years)
+                    tr(ctx, R.string.est_value_past, years)
                 else
-                    stringResource(R.string.est_value_future, years),
+                    tr(ctx, R.string.est_value_future, years),
                 fontSize = 13.sp,
                 color = Color(0xFF4A6158)
             )
@@ -702,20 +721,20 @@ private fun SipSimulatorSection() {
                 color = Color(0xFF0F4C3A)
             )
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                MiniKpi(stringResource(R.string.total_invested), formatInr(result.totalInvested))
-                MiniKpi(stringResource(R.string.total_profit), formatInr(result.combinedProfit), Color(0xFF0F7B55))
+                MiniKpi(tr(ctx, R.string.total_invested), formatInr(result.totalInvested))
+                MiniKpi(tr(ctx, R.string.total_profit), formatInr(result.combinedProfit), Color(0xFF0F7B55))
                 MiniKpi("XIRR", String.format("%.1f%%", result.xirrPct), Color(0xFF0F7B55))
             }
             HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                MiniKpi(stringResource(R.string.price_gain), formatInr(result.priceAppreciationGain))
-                MiniKpi(stringResource(R.string.dividend_pretax), formatInr(result.totalDividendEarned), Color(0xFF1D4ED8))
-                MiniKpi(stringResource(R.string.total_return_pct), String.format("%.1f%%", result.absoluteReturnPct))
+                MiniKpi(tr(ctx, R.string.price_gain), formatInr(result.priceAppreciationGain))
+                MiniKpi(tr(ctx, R.string.dividend_pretax), formatInr(result.totalDividendEarned), Color(0xFF1D4ED8))
+                MiniKpi(tr(ctx, R.string.total_return_pct), String.format("%.1f%%", result.absoluteReturnPct))
             }
             HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(stringResource(R.string.holdings_fmt, sharesFormatted), fontSize = 12.sp, color = Color(0xFF4A6158))
-                Text(stringResource(R.string.leftover_cash_fmt, formatInr(result.uninvestedCash)), fontSize = 12.sp, color = Color(0xFF4A6158))
+                Text(tr(ctx, R.string.holdings_fmt, sharesFormatted), fontSize = 12.sp, color = Color(0xFF4A6158))
+                Text(tr(ctx, R.string.leftover_cash_fmt, formatInr(result.uninvestedCash)), fontSize = 12.sp, color = Color(0xFF4A6158))
             }
         }
     }
@@ -727,13 +746,13 @@ private fun SipSimulatorSection() {
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
-                Text(stringResource(R.string.chart_title), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Text(tr(ctx, R.string.chart_title), fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 Spacer(modifier = Modifier.height(10.dp))
                 GrowthChart(rows = result.yearlyRows)
                 Spacer(modifier = Modifier.height(6.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    LegendDot(Color(0xFF0F4C3A), stringResource(R.string.legend_total_val))
-                    LegendDot(Color(0xFF94A3B8), stringResource(R.string.legend_invested))
+                    LegendDot(Color(0xFF0F4C3A), tr(ctx, R.string.legend_total_val))
+                    LegendDot(Color(0xFF94A3B8), tr(ctx, R.string.legend_invested))
                 }
             }
         }
@@ -745,12 +764,12 @@ private fun SipSimulatorSection() {
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(stringResource(R.string.sip_settings), fontWeight = FontWeight.Bold, fontSize = 15.sp)
+            Text(tr(ctx, R.string.sip_settings), fontWeight = FontWeight.Bold, fontSize = 15.sp)
 
             OutlinedTextField(
                 value = monthlyText,
                 onValueChange = { if (it.all(Char::isDigit)) monthlyText = it },
-                label = { Text(stringResource(R.string.monthly_sip_label)) },
+                label = { Text(tr(ctx, R.string.monthly_sip_label)) },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
@@ -761,12 +780,12 @@ private fun SipSimulatorSection() {
                     FilterChip(
                         selected = years == yr,
                         onClick = { years = yr },
-                        label = { Text(stringResource(R.string.years_fmt, yr)) }
+                        label = { Text(tr(ctx, R.string.years_fmt, yr)) }
                     )
                 }
             }
 
-            Text(stringResource(R.string.est_growth_fmt, String.format("%.1f%%", annualGrowthPct)), fontSize = 13.sp)
+            Text(tr(ctx, R.string.est_growth_fmt, String.format("%.1f%%", annualGrowthPct)), fontSize = 13.sp)
             Slider(
                 value = annualGrowthPct.toFloat(),
                 onValueChange = { annualGrowthPct = it.toDouble() },
@@ -779,14 +798,14 @@ private fun SipSimulatorSection() {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    stringResource(R.string.custom_div_fmt, String.format("%.2f%%", avgRefYield)),
+                    tr(ctx, R.string.custom_div_fmt, String.format("%.2f%%", avgRefYield)),
                     fontSize = 13.sp,
                     modifier = Modifier.weight(1f)
                 )
                 Switch(checked = customYieldOverride, onCheckedChange = { customYieldOverride = it })
             }
             if (customYieldOverride) {
-                Text(stringResource(R.string.manual_div_fmt, String.format("%.1f%%", manualYieldPct)), fontSize = 13.sp)
+                Text(tr(ctx, R.string.manual_div_fmt, String.format("%.1f%%", manualYieldPct)), fontSize = 13.sp)
                 Slider(
                     value = manualYieldPct.toFloat(),
                     onValueChange = { manualYieldPct = it.toDouble() },
@@ -794,7 +813,7 @@ private fun SipSimulatorSection() {
                 )
             }
 
-            Text(stringResource(R.string.step_up_fmt, String.format("%.0f%%", stepUpPct)), fontSize = 13.sp)
+            Text(tr(ctx, R.string.step_up_fmt, String.format("%.0f%%", stepUpPct)), fontSize = 13.sp)
             Slider(
                 value = stepUpPct.toFloat(),
                 onValueChange = { stepUpPct = it.roundToInt().toDouble() },
@@ -802,11 +821,11 @@ private fun SipSimulatorSection() {
             )
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.drip_toggle), fontSize = 13.sp, modifier = Modifier.weight(1f))
+                Text(tr(ctx, R.string.drip_toggle), fontSize = 13.sp, modifier = Modifier.weight(1f))
                 Switch(checked = reinvestDividend, onCheckedChange = { reinvestDividend = it })
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.whole_shares_toggle), fontSize = 13.sp, modifier = Modifier.weight(1f))
+                Text(tr(ctx, R.string.whole_shares_toggle), fontSize = 13.sp, modifier = Modifier.weight(1f))
                 Switch(checked = wholeSharesMode, onCheckedChange = { wholeSharesMode = it })
             }
         }
@@ -823,12 +842,16 @@ private fun SipSimulatorSection() {
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(stringResource(R.string.selected_stocks_fmt, selectedStocks.size), fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                Text(
+                    text = "${tr(ctx, R.string.selected_stocks_fmt, selectedStocks.size)} / ${allStocks.size}",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 15.sp
+                )
                 Button(
                     onClick = { showStockPicker = !showStockPicker },
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0F4C3A))
                 ) {
-                    Text(if (showStockPicker) stringResource(R.string.close) else stringResource(R.string.change_stocks))
+                    Text(if (showStockPicker) tr(ctx, R.string.close) else tr(ctx, R.string.change_stocks))
                 }
             }
 
@@ -846,10 +869,23 @@ private fun SipSimulatorSection() {
 
             if (showStockPicker) {
                 HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
-                allStocks.forEach { stockItem ->
+                OutlinedTextField(
+                    value = stockSearch,
+                    onValueChange = { stockSearch = it },
+                    label = { Text("NSE / BSE Top 200 Search (Symbol / Sector)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                val q = stockSearch.trim().lowercase(Locale.ROOT)
+                val visibleStocks = if (q.isEmpty()) allStocks else allStocks.filter {
+                    it.symbol.lowercase(Locale.ROOT).contains(q) ||
+                        it.name.lowercase(Locale.ROOT).contains(q) ||
+                        it.sector.lowercase(Locale.ROOT).contains(q)
+                }
+                visibleStocks.forEach { stockItem ->
                     val isSelected = selectedSymbols.contains(stockItem.symbol)
                     val noteText = if (stockItem.dps2026 == null && stockItem.trailingYieldPct == 0.0) {
-                        stringResource(R.string.set_div_manually)
+                        tr(ctx, R.string.set_div_manually)
                     } else {
                         stockItem.note
                     }
@@ -892,21 +928,21 @@ private fun SipSimulatorSection() {
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(R.string.stock_breakdown_title), fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                Text(tr(ctx, R.string.stock_breakdown_title), fontWeight = FontWeight.Bold, fontSize = 15.sp)
                 result.stockBreakdowns.forEach { bd ->
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Column {
                             Text(bd.symbol, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                             Text(
-                                text = if (wholeSharesMode) stringResource(R.string.shares_cash_fmt, bd.sharesHeld.toInt(), formatInr(bd.leftoverCash))
-                                else stringResource(R.string.units_fmt, String.format("%.2f", bd.sharesHeld)),
+                                text = if (wholeSharesMode) tr(ctx, R.string.shares_cash_fmt, bd.sharesHeld.toInt(), formatInr(bd.leftoverCash))
+                                else tr(ctx, R.string.units_fmt, String.format("%.2f", bd.sharesHeld)),
                                 fontSize = 11.sp,
                                 color = Color(0xFF64748B)
                             )
                         }
                         Column(horizontalAlignment = Alignment.End) {
                             Text(formatInr(bd.endValue), fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color(0xFF0F4C3A))
-                            Text(stringResource(R.string.div_short_fmt, formatInr(bd.dividendEarned)), fontSize = 11.sp, color = Color(0xFF1D4ED8))
+                            Text(tr(ctx, R.string.div_short_fmt, formatInr(bd.dividendEarned)), fontSize = 11.sp, color = Color(0xFF1D4ED8))
                         }
                     }
                     HorizontalDivider(color = Color(0xFFF1F5F9))
