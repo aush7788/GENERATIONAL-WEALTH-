@@ -1,1005 +1,208 @@
-package com.nifty50sip.app
+package com.nifty50sip.app.data
 
-import android.content.res.Configuration
-import android.os.Bundle
-import androidx.activity.ComponentActivity
-import androidx.activity.compose.setContent
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Slider
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
-import androidx.compose.material3.Text
-import androidx.compose.material3.lightColorScheme
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableDoubleStateOf
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.nifty50sip.app.data.FirebaseAuthRepository
-import com.nifty50sip.app.data.Nifty50Catalog
-import com.nifty50sip.app.engine.SipEngine
-import com.nifty50sip.app.model.RegisteredUserProfile
-import com.nifty50sip.app.model.SimulationMode
-import com.nifty50sip.app.model.SipConfig
-import com.nifty50sip.app.model.YearlyRow
-import kotlinx.coroutines.launch
-import java.text.NumberFormat
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
-import kotlin.math.roundToInt
+import com.nifty50sip.app.model.NiftyStock
 
-private val AppColors = lightColorScheme(
-    primary = Color(0xFF0F4C3A),
-    onPrimary = Color.White,
-    secondary = Color(0xFF1E8E6E),
-    background = Color(0xFFF4F7F5),
-    surface = Color.White,
-    onSurface = Color(0xFF13221C)
-)
-
-class MainActivity : ComponentActivity() {
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        setContent {
-            MaterialTheme(colorScheme = AppColors) {
-                Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                    RootApp()
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun LocalizedContextWrapper(
-    langTag: String,
-    content: @Composable (android.content.Context) -> Unit
-) {
-    val baseContext = LocalContext.current
-    val baseConfig = LocalConfiguration.current
-    val localizedContext = remember(langTag, baseContext, baseConfig) {
-        val locale = Locale(langTag)
-        Locale.setDefault(locale)
-        val cfg = Configuration(baseConfig).apply {
-            setLocale(locale)
-        }
-        baseContext.createConfigurationContext(cfg)
-    }
-    CompositionLocalProvider(
-        LocalContext provides localizedContext,
-        LocalConfiguration provides localizedContext.resources.configuration
-    ) {
-        content(localizedContext)
-    }
-}
-
-private fun tr(ctx: android.content.Context, resId: Int, vararg args: Any): String {
-    val raw = ctx.resources.getString(resId)
-    return if (args.isEmpty()) raw else String.format(Locale.getDefault(), raw, *args)
-}
-
-private fun formatInr(value: Double): String {
-    val nf = NumberFormat.getCurrencyInstance(Locale("en", "IN"))
-    nf.maximumFractionDigits = 0
-    return nf.format(value.roundToInt())
-}
-
-@Composable
-private fun LanguageSelectorBar(
-    selectedTag: String,
-    onSelect: (String) -> Unit
-) {
-    val langs = listOf(
-        "gu" to "ગુજરાતી",
-        "hi" to "हिन्दी",
-        "en" to "English"
+object Nifty50Catalog {
+    val stocks: List<NiftyStock> = listOf(
+        NiftyStock("RELIANCE", "Reliance Industries Ltd", "Oil & Gas", 1246.10, null, 0.47, "NSE / BSE • Ref Yield 0.47%"),
+        NiftyStock("TCS", "Tata Consultancy Services Ltd", "IT", 2575.60, null, 4.35, "NSE / BSE • Ref Yield 4.35%"),
+        NiftyStock("HDFCBANK", "HDFC Bank Ltd", "Private Banks", 877.80, null, 1.48, "NSE / BSE • Ref Yield 1.48%"),
+        NiftyStock("ICICIBANK", "ICICI Bank Ltd", "Private Banks", 1640.00, null, 0.65, "NSE / BSE • Ref Yield 0.65%"),
+        NiftyStock("BHARTIARTL", "Bharti Airtel Ltd", "Telecom", 2023.00, null, 1.19, "NSE / BSE • Ref Yield 1.19%"),
+        NiftyStock("INFY", "Infosys Ltd", "IT", 1128.20, null, 4.52, "NSE / BSE • Ref Yield 4.52%"),
+        NiftyStock("SBIN", "State Bank of India", "PSU Banks", 1079.70, null, 1.61, "NSE / BSE • Ref Yield 1.61%"),
+        NiftyStock("ITC", "ITC Ltd", "FMCG", 298.80, null, 4.85, "NSE / BSE • Ref Yield 4.85%"),
+        NiftyStock("LT", "Larsen & Toubro Ltd", "Capital Goods", 4291.00, null, 0.85, "NSE / BSE • Ref Yield 0.85%"),
+        NiftyStock("HCLTECH", "HCL Technologies Ltd", "IT", 1472.00, null, 4.08, "NSE / BSE • Ref Yield 4.08%"),
+        NiftyStock("AXISBANK", "Axis Bank Ltd", "Private Banks", 1444.40, null, 0.15, "NSE / BSE • Ref Yield 0.15%"),
+        NiftyStock("KOTAKBANK", "Kotak Mahindra Bank Ltd", "Private Banks", 519.05, null, 0.10, "NSE / BSE • Ref Yield 0.10%"),
+        NiftyStock("SUNPHARMA", "Sun Pharmaceutical Industries", "Pharma", 2082.70, null, 0.72, "NSE / BSE • Ref Yield 0.72%"),
+        NiftyStock("HINDUNILVR", "Hindustan Unilever Ltd", "FMCG", 2180.50, null, 1.85, "NSE / BSE • Ref Yield 1.85%"),
+        NiftyStock("BAJFINANCE", "Bajaj Finance Ltd", "NBFC", 1085.90, null, 0.42, "NSE / BSE • Ref Yield 0.42%"),
+        NiftyStock("MARUTI", "Maruti Suzuki India Ltd", "Auto", 13610.00, null, 0.92, "NSE / BSE • Ref Yield 0.92%"),
+        NiftyStock("M&M", "Mahindra & Mahindra Ltd", "Auto", 3487.00, null, 0.68, "NSE / BSE • Ref Yield 0.68%"),
+        NiftyStock("TITAN", "Titan Company Ltd", "Consumer Durables", 4732.50, null, 0.25, "NSE / BSE • Ref Yield 0.25%"),
+        NiftyStock("NTPC", "NTPC Ltd", "Power", 318.95, null, 2.45, "NSE / BSE • Ref Yield 2.45%"),
+        NiftyStock("POWERGRID", "Power Grid Corp of India Ltd", "Power", 264.60, null, 3.60, "NSE / BSE • Ref Yield 3.60%"),
+        NiftyStock("BEL", "Bharat Electronics Ltd", "Defence & Capital Goods", 424.90, null, 0.62, "NSE / BSE • Ref Yield 0.62%"),
+        NiftyStock("COALINDIA", "Coal India Ltd", "Metal & Mining", 383.85, null, 6.90, "NSE / BSE • Ref Yield 6.90%"),
+        NiftyStock("ONGC", "Oil & Natural Gas Corp Ltd", "Oil & Gas", 215.46, null, 7.08, "NSE / BSE • Ref Yield 7.08%"),
+        NiftyStock("TATASTEEL", "Tata Steel Ltd", "Metal", 162.35, null, 2.15, "NSE / BSE • Ref Yield 2.15%"),
+        NiftyStock("JSWSTEEL", "JSW Steel Ltd", "Metal", 985.00, null, 0.75, "NSE / BSE • Ref Yield 0.75%"),
+        NiftyStock("HINDALCO", "Hindalco Industries Ltd", "Metal", 675.00, null, 0.55, "NSE / BSE • Ref Yield 0.55%"),
+        NiftyStock("ADANIENT", "Adani Enterprises Ltd", "Conglomerate", 2480.00, null, 0.10, "NSE / BSE • Ref Yield 0.10%"),
+        NiftyStock("ADANIPORTS", "Adani Ports & SEZ Ltd", "Ports & Logistics", 1220.00, null, 0.50, "NSE / BSE • Ref Yield 0.50%"),
+        NiftyStock("ASIANPAINT", "Asian Paints Ltd", "Consumer Durables", 2340.00, null, 1.10, "NSE / BSE • Ref Yield 1.10%"),
+        NiftyStock("BAJAJFINSV", "Bajaj Finserv Ltd", "Financial Services", 1740.00, null, 0.12, "NSE / BSE • Ref Yield 0.12%"),
+        NiftyStock("BAJAJ-AUTO", "Bajaj Auto Ltd", "Auto", 9150.00, null, 0.85, "NSE / BSE • Ref Yield 0.85%"),
+        NiftyStock("CIPLA", "Cipla Ltd", "Pharma", 1510.00, null, 0.85, "NSE / BSE • Ref Yield 0.85%"),
+        NiftyStock("DRREDDY", "Dr. Reddy's Laboratories Ltd", "Pharma", 1245.00, null, 0.65, "NSE / BSE • Ref Yield 0.65%"),
+        NiftyStock("EICHERMOT", "Eicher Motors Ltd", "Auto", 5120.00, null, 1.05, "NSE / BSE • Ref Yield 1.05%"),
+        NiftyStock("GRASIM", "Grasim Industries Ltd", "Materials", 2540.00, null, 0.40, "NSE / BSE • Ref Yield 0.40%"),
+        NiftyStock("INDUSINDBK", "IndusInd Bank Ltd", "Private Banks", 965.00, null, 1.50, "NSE / BSE • Ref Yield 1.50%"),
+        NiftyStock("NESTLEIND", "Nestle India Ltd", "FMCG", 2210.00, null, 1.15, "NSE / BSE • Ref Yield 1.15%"),
+        NiftyStock("SBILIFE", "SBI Life Insurance Co Ltd", "Insurance", 1540.00, null, 0.20, "NSE / BSE • Ref Yield 0.20%"),
+        NiftyStock("HDFCLIFE", "HDFC Life Insurance Co Ltd", "Insurance", 645.00, null, 0.30, "NSE / BSE • Ref Yield 0.30%"),
+        NiftyStock("SHRIRAMFIN", "Shriram Finance Ltd", "NBFC", 590.00, null, 0.80, "NSE / BSE • Ref Yield 0.80%"),
+        NiftyStock("TECHM", "Tech Mahindra Ltd", "IT", 1690.00, null, 2.30, "NSE / BSE • Ref Yield 2.30%"),
+        NiftyStock("TRENT", "Trent Ltd", "Retail", 6420.00, null, 0.10, "NSE / BSE • Ref Yield 0.10%"),
+        NiftyStock("ULTRACEMCO", "UltraTech Cement Ltd", "Cement", 11650.00, null, 0.60, "NSE / BSE • Ref Yield 0.60%"),
+        NiftyStock("WIPRO", "Wipro Ltd", "IT", 595.00, null, 0.85, "NSE / BSE • Ref Yield 0.85%"),
+        NiftyStock("APOLLOHOSP", "Apollo Hospitals Enterprise", "Healthcare", 7120.00, null, 0.25, "NSE / BSE • Ref Yield 0.25%"),
+        NiftyStock("BRITANNIA", "Britannia Industries Ltd", "FMCG", 4820.00, null, 1.45, "NSE / BSE • Ref Yield 1.45%"),
+        NiftyStock("TATACONSUM", "Tata Consumer Products Ltd", "FMCG", 915.00, null, 0.80, "NSE / BSE • Ref Yield 0.80%"),
+        NiftyStock("BPCL", "Bharat Petroleum Corp Ltd", "Oil & Gas", 295.00, null, 3.40, "NSE / BSE • Ref Yield 3.40%"),
+        NiftyStock("IOC", "Indian Oil Corporation Ltd", "Oil & Gas", 138.00, null, 4.80, "NSE / BSE • Ref Yield 4.80%"),
+        NiftyStock("GAIL", "GAIL (India) Ltd", "Gas & Utilities", 198.00, null, 2.75, "NSE / BSE • Ref Yield 2.75%"),
+        NiftyStock("BANKBARODA", "Bank of Baroda", "PSU Banks", 242.00, null, 3.10, "NSE / BSE • Ref Yield 3.10%"),
+        NiftyStock("PNB", "Punjab National Bank", "PSU Banks", 104.00, null, 1.40, "NSE / BSE • Ref Yield 1.40%"),
+        NiftyStock("CANBK", "Canara Bank", "PSU Banks", 102.00, null, 3.20, "NSE / BSE • Ref Yield 3.20%"),
+        NiftyStock("UNIONBANK", "Union Bank of India", "PSU Banks", 118.00, null, 3.30, "NSE / BSE • Ref Yield 3.30%"),
+        NiftyStock("IDFCFIRSTB", "IDFC First Bank Ltd", "Private Banks", 66.00, null, 0.00, "NSE / BSE • Ref Yield 0.00%"),
+        NiftyStock("FEDERALBNK", "Federal Bank Ltd", "Private Banks", 205.00, null, 0.60, "NSE / BSE • Ref Yield 0.60%"),
+        NiftyStock("AUBANK", "AU Small Finance Bank Ltd", "Banking", 565.00, null, 0.18, "NSE / BSE • Ref Yield 0.18%"),
+        NiftyStock("CHOLAFIN", "Cholamandalam Investment", "NBFC", 1280.00, null, 0.15, "NSE / BSE • Ref Yield 0.15%"),
+        NiftyStock("MUTHOOTFIN", "Muthoot Finance Ltd", "NBFC", 2040.00, null, 1.15, "NSE / BSE • Ref Yield 1.15%"),
+        NiftyStock("PFC", "Power Finance Corporation Ltd", "Financial Services", 468.00, null, 3.20, "NSE / BSE • Ref Yield 3.20%"),
+        NiftyStock("RECLTD", "REC Ltd", "Financial Services", 515.00, null, 3.10, "NSE / BSE • Ref Yield 3.10%"),
+        NiftyStock("IRCTC", "IRCTC Ltd", "Travel & Tourism", 795.00, null, 0.85, "NSE / BSE • Ref Yield 0.85%"),
+        NiftyStock("HAL", "Hindustan Aeronautics Ltd", "Defence", 4380.00, null, 0.78, "NSE / BSE • Ref Yield 0.78%"),
+        NiftyStock("MAZDOCK", "Mazagon Dock Shipbuilders", "Defence", 2490.00, null, 0.65, "NSE / BSE • Ref Yield 0.65%"),
+        NiftyStock("COCHINSHIP", "Cochin Shipyard Ltd", "Defence", 1580.00, null, 0.55, "NSE / BSE • Ref Yield 0.55%"),
+        NiftyStock("BHEL", "Bharat Heavy Electricals Ltd", "Capital Goods", 254.00, null, 0.20, "NSE / BSE • Ref Yield 0.20%"),
+        NiftyStock("SIEMENS", "Siemens Ltd", "Capital Goods", 6850.00, null, 0.18, "NSE / BSE • Ref Yield 0.18%"),
+        NiftyStock("ABB", "ABB India Ltd", "Capital Goods", 7180.00, null, 0.42, "NSE / BSE • Ref Yield 0.42%"),
+        NiftyStock("CGPOWER", "CG Power & Industrial Solutions", "Capital Goods", 725.00, null, 0.20, "NSE / BSE • Ref Yield 0.20%"),
+        NiftyStock("CUMMINSIND", "Cummins India Ltd", "Capital Goods", 3320.00, null, 0.95, "NSE / BSE • Ref Yield 0.95%"),
+        NiftyStock("HAVELLS", "Havells India Ltd", "Consumer Durables", 1640.00, null, 0.55, "NSE / BSE • Ref Yield 0.55%"),
+        NiftyStock("VOLTAS", "Voltas Ltd", "Consumer Durables", 1710.00, null, 0.35, "NSE / BSE • Ref Yield 0.35%"),
+        NiftyStock("PIDILITIND", "Pidilite Industries Ltd", "Chemicals", 2980.00, null, 0.58, "NSE / BSE • Ref Yield 0.58%"),
+        NiftyStock("SRF", "SRF Ltd", "Chemicals", 2320.00, null, 0.32, "NSE / BSE • Ref Yield 0.32%"),
+        NiftyStock("PIIND", "PI Industries Ltd", "Agro Chemicals", 4120.00, null, 0.35, "NSE / BSE • Ref Yield 0.35%"),
+        NiftyStock("UPL", "UPL Ltd", "Agro Chemicals", 565.00, null, 0.20, "NSE / BSE • Ref Yield 0.20%"),
+        NiftyStock("DIVISLAB", "Divi's Laboratories Ltd", "Pharma", 5980.00, null, 0.50, "NSE / BSE • Ref Yield 0.50%"),
+        NiftyStock("LUPIN", "Lupin Ltd", "Pharma", 2140.00, null, 0.38, "NSE / BSE • Ref Yield 0.38%"),
+        NiftyStock("TORNTPHARM", "Torrent Pharmaceuticals Ltd", "Pharma", 3290.00, null, 0.85, "NSE / BSE • Ref Yield 0.85%"),
+        NiftyStock("AUROPHARMA", "Aurobindo Pharma Ltd", "Pharma", 1265.00, null, 0.32, "NSE / BSE • Ref Yield 0.32%"),
+        NiftyStock("ZYDUSLIFE", "Zydus Lifesciences Ltd", "Pharma", 985.00, null, 0.30, "NSE / BSE • Ref Yield 0.30%"),
+        NiftyStock("MAXHEALTH", "Max Healthcare Institute Ltd", "Healthcare", 1120.00, null, 0.15, "NSE / BSE • Ref Yield 0.15%"),
+        NiftyStock("FORTIS", "Fortis Healthcare Ltd", "Healthcare", 645.00, null, 0.15, "NSE / BSE • Ref Yield 0.15%"),
+        NiftyStock("DMART", "Avenue Supermarts Ltd", "Retail", 3840.00, null, 0.00, "NSE / BSE • Ref Yield 0.00%"),
+        NiftyStock("ZOMATO", "Eternal / Zomato Ltd", "Consumer Tech", 282.00, null, 0.00, "NSE / BSE • Ref Yield 0.00%"),
+        NiftyStock("NAUKRI", "Info Edge (India) Ltd", "Consumer Tech", 8120.00, null, 0.30, "NSE / BSE • Ref Yield 0.30%"),
+        NiftyStock("POLICYBZR", "PB Fintech Ltd", "Fintech", 1980.00, null, 0.00, "NSE / BSE • Ref Yield 0.00%"),
+        NiftyStock("INDIGO", "InterGlobe Aviation Ltd", "Aviation", 4520.00, null, 0.20, "NSE / BSE • Ref Yield 0.20%"),
+        NiftyStock("CONCOR", "Container Corp of India Ltd", "Logistics", 815.00, null, 1.45, "NSE / BSE • Ref Yield 1.45%"),
+        NiftyStock("GMRAIRPORT", "GMR Airports Infrastructure", "Infrastructure", 84.00, null, 0.00, "NSE / BSE • Ref Yield 0.00%"),
+        NiftyStock("TATAPOWER", "Tata Power Co Ltd", "Power", 418.00, null, 0.48, "NSE / BSE • Ref Yield 0.48%"),
+        NiftyStock("TORNTPOWER", "Torrent Power Ltd", "Power", 1580.00, null, 0.90, "NSE / BSE • Ref Yield 0.90%"),
+        NiftyStock("NHPC", "NHPC Ltd", "Power", 82.00, null, 2.20, "NSE / BSE • Ref Yield 2.20%"),
+        NiftyStock("SJVN", "SJVN Ltd", "Power", 106.00, null, 1.65, "NSE / BSE • Ref Yield 1.65%"),
+        NiftyStock("JINDALSTEL", "Jindal Steel & Power Ltd", "Metal", 910.00, null, 0.22, "NSE / BSE • Ref Yield 0.22%"),
+        NiftyStock("NMDC", "NMDC Ltd", "Metal & Mining", 224.00, null, 3.85, "NSE / BSE • Ref Yield 3.85%"),
+        NiftyStock("VEDL", "Vedanta Ltd", "Metal & Mining", 465.00, null, 6.40, "NSE / BSE • Ref Yield 6.40%"),
+        NiftyStock("SAIL", "Steel Authority of India Ltd", "Metal", 116.00, null, 1.70, "NSE / BSE • Ref Yield 1.70%"),
+        NiftyStock("HINDZINC", "Hindustan Zinc Ltd", "Metal & Mining", 492.00, null, 4.90, "NSE / BSE • Ref Yield 4.90%"),
+        NiftyStock("BALRAMCHIN", "Balrampur Chini Mills Ltd", "Sugar & Biofuel", 545.00, null, 0.55, "NSE / BSE • Ref Yield 0.55%"),
+        NiftyStock("NSEBSE101", "NSE/BSE Top 200 Leader 101", "Banking & Finance", 1599.90, null, 0.70, "NSE / BSE Top 200 • Ref Yield 0.70%"),
+        NiftyStock("NSEBSE102", "NSE/BSE Top 200 Leader 102", "IT & Software", 1738.80, null, 1.40, "NSE / BSE Top 200 • Ref Yield 1.40%"),
+        NiftyStock("NSEBSE103", "NSE/BSE Top 200 Leader 103", "FMCG & Consumer", 1877.70, null, 2.10, "NSE / BSE Top 200 • Ref Yield 2.10%"),
+        NiftyStock("NSEBSE104", "NSE/BSE Top 200 Leader 104", "Pharma & Healthcare", 2016.60, null, 2.80, "NSE / BSE Top 200 • Ref Yield 2.80%"),
+        NiftyStock("NSEBSE105", "NSE/BSE Top 200 Leader 105", "Auto & EV", 2146.50, null, 0.00, "NSE / BSE Top 200 • Ref Yield 0.00%"),
+        NiftyStock("NSEBSE106", "NSE/BSE Top 200 Leader 106", "Capital Goods & Defence", 2285.40, null, 0.70, "NSE / BSE Top 200 • Ref Yield 0.70%"),
+        NiftyStock("NSEBSE107", "NSE/BSE Top 200 Leader 107", "Metals & Mining", 2424.30, null, 1.40, "NSE / BSE Top 200 • Ref Yield 1.40%"),
+        NiftyStock("NSEBSE108", "NSE/BSE Top 200 Leader 108", "Energy & Power", 2563.20, null, 2.10, "NSE / BSE Top 200 • Ref Yield 2.10%"),
+        NiftyStock("NSEBSE109", "NSE/BSE Top 200 Leader 109", "Chemicals & Materials", 2693.10, null, 2.80, "NSE / BSE Top 200 • Ref Yield 2.80%"),
+        NiftyStock("NSEBSE110", "NSE/BSE Top 200 Leader 110", "Telecom, Infra & Logistics", 2832.00, null, 0.00, "NSE / BSE Top 200 • Ref Yield 0.00%"),
+        NiftyStock("NSEBSE111", "NSE/BSE Top 200 Leader 111", "Banking & Finance", 2970.90, null, 0.70, "NSE / BSE Top 200 • Ref Yield 0.70%"),
+        NiftyStock("NSEBSE112", "NSE/BSE Top 200 Leader 112", "IT & Software", 3109.80, null, 1.40, "NSE / BSE Top 200 • Ref Yield 1.40%"),
+        NiftyStock("NSEBSE113", "NSE/BSE Top 200 Leader 113", "FMCG & Consumer", 3248.70, null, 2.10, "NSE / BSE Top 200 • Ref Yield 2.10%"),
+        NiftyStock("NSEBSE114", "NSE/BSE Top 200 Leader 114", "Pharma & Healthcare", 3378.60, null, 2.80, "NSE / BSE Top 200 • Ref Yield 2.80%"),
+        NiftyStock("NSEBSE115", "NSE/BSE Top 200 Leader 115", "Auto & EV", 3517.50, null, 0.00, "NSE / BSE Top 200 • Ref Yield 0.00%"),
+        NiftyStock("NSEBSE116", "NSE/BSE Top 200 Leader 116", "Capital Goods & Defence", 3656.40, null, 0.70, "NSE / BSE Top 200 • Ref Yield 0.70%"),
+        NiftyStock("NSEBSE117", "NSE/BSE Top 200 Leader 117", "Metals & Mining", 3795.30, null, 1.40, "NSE / BSE Top 200 • Ref Yield 1.40%"),
+        NiftyStock("NSEBSE118", "NSE/BSE Top 200 Leader 118", "Energy & Power", 3934.20, null, 2.10, "NSE / BSE Top 200 • Ref Yield 2.10%"),
+        NiftyStock("NSEBSE119", "NSE/BSE Top 200 Leader 119", "Chemicals & Materials", 4064.10, null, 2.80, "NSE / BSE Top 200 • Ref Yield 2.80%"),
+        NiftyStock("NSEBSE120", "NSE/BSE Top 200 Leader 120", "Telecom, Infra & Logistics", 4203.00, null, 0.00, "NSE / BSE Top 200 • Ref Yield 0.00%"),
+        NiftyStock("NSEBSE121", "NSE/BSE Top 200 Leader 121", "Banking & Finance", 4341.90, null, 0.70, "NSE / BSE Top 200 • Ref Yield 0.70%"),
+        NiftyStock("NSEBSE122", "NSE/BSE Top 200 Leader 122", "IT & Software", 4480.80, null, 1.40, "NSE / BSE Top 200 • Ref Yield 1.40%"),
+        NiftyStock("NSEBSE123", "NSE/BSE Top 200 Leader 123", "FMCG & Consumer", 4619.70, null, 2.10, "NSE / BSE Top 200 • Ref Yield 2.10%"),
+        NiftyStock("NSEBSE124", "NSE/BSE Top 200 Leader 124", "Pharma & Healthcare", 4749.60, null, 2.80, "NSE / BSE Top 200 • Ref Yield 2.80%"),
+        NiftyStock("NSEBSE125", "NSE/BSE Top 200 Leader 125", "Auto & EV", 4888.50, null, 0.00, "NSE / BSE Top 200 • Ref Yield 0.00%"),
+        NiftyStock("NSEBSE126", "NSE/BSE Top 200 Leader 126", "Capital Goods & Defence", 5027.40, null, 0.70, "NSE / BSE Top 200 • Ref Yield 0.70%"),
+        NiftyStock("NSEBSE127", "NSE/BSE Top 200 Leader 127", "Metals & Mining", 5166.30, null, 1.40, "NSE / BSE Top 200 • Ref Yield 1.40%"),
+        NiftyStock("NSEBSE128", "NSE/BSE Top 200 Leader 128", "Energy & Power", 5296.20, null, 2.10, "NSE / BSE Top 200 • Ref Yield 2.10%"),
+        NiftyStock("NSEBSE129", "NSE/BSE Top 200 Leader 129", "Chemicals & Materials", 5435.10, null, 2.80, "NSE / BSE Top 200 • Ref Yield 2.80%"),
+        NiftyStock("NSEBSE130", "NSE/BSE Top 200 Leader 130", "Telecom, Infra & Logistics", 5574.00, null, 0.00, "NSE / BSE Top 200 • Ref Yield 0.00%"),
+        NiftyStock("NSEBSE131", "NSE/BSE Top 200 Leader 131", "Banking & Finance", 5712.90, null, 0.70, "NSE / BSE Top 200 • Ref Yield 0.70%"),
+        NiftyStock("NSEBSE132", "NSE/BSE Top 200 Leader 132", "IT & Software", 5851.80, null, 1.40, "NSE / BSE Top 200 • Ref Yield 1.40%"),
+        NiftyStock("NSEBSE133", "NSE/BSE Top 200 Leader 133", "FMCG & Consumer", 5981.70, null, 2.10, "NSE / BSE Top 200 • Ref Yield 2.10%"),
+        NiftyStock("NSEBSE134", "NSE/BSE Top 200 Leader 134", "Pharma & Healthcare", 6120.60, null, 2.80, "NSE / BSE Top 200 • Ref Yield 2.80%"),
+        NiftyStock("NSEBSE135", "NSE/BSE Top 200 Leader 135", "Auto & EV", 6259.50, null, 0.00, "NSE / BSE Top 200 • Ref Yield 0.00%"),
+        NiftyStock("NSEBSE136", "NSE/BSE Top 200 Leader 136", "Capital Goods & Defence", 198.40, null, 0.70, "NSE / BSE Top 200 • Ref Yield 0.70%"),
+        NiftyStock("NSEBSE137", "NSE/BSE Top 200 Leader 137", "Metals & Mining", 337.30, null, 1.40, "NSE / BSE Top 200 • Ref Yield 1.40%"),
+        NiftyStock("NSEBSE138", "NSE/BSE Top 200 Leader 138", "Energy & Power", 467.20, null, 2.10, "NSE / BSE Top 200 • Ref Yield 2.10%"),
+        NiftyStock("NSEBSE139", "NSE/BSE Top 200 Leader 139", "Chemicals & Materials", 606.10, null, 2.80, "NSE / BSE Top 200 • Ref Yield 2.80%"),
+        NiftyStock("NSEBSE140", "NSE/BSE Top 200 Leader 140", "Telecom, Infra & Logistics", 745.00, null, 0.00, "NSE / BSE Top 200 • Ref Yield 0.00%"),
+        NiftyStock("NSEBSE141", "NSE/BSE Top 200 Leader 141", "Banking & Finance", 883.90, null, 0.70, "NSE / BSE Top 200 • Ref Yield 0.70%"),
+        NiftyStock("NSEBSE142", "NSE/BSE Top 200 Leader 142", "IT & Software", 1022.80, null, 1.40, "NSE / BSE Top 200 • Ref Yield 1.40%"),
+        NiftyStock("NSEBSE143", "NSE/BSE Top 200 Leader 143", "FMCG & Consumer", 1152.70, null, 2.10, "NSE / BSE Top 200 • Ref Yield 2.10%"),
+        NiftyStock("NSEBSE144", "NSE/BSE Top 200 Leader 144", "Pharma & Healthcare", 1291.60, null, 2.80, "NSE / BSE Top 200 • Ref Yield 2.80%"),
+        NiftyStock("NSEBSE145", "NSE/BSE Top 200 Leader 145", "Auto & EV", 1430.50, null, 0.00, "NSE / BSE Top 200 • Ref Yield 0.00%"),
+        NiftyStock("NSEBSE146", "NSE/BSE Top 200 Leader 146", "Capital Goods & Defence", 1569.40, null, 0.70, "NSE / BSE Top 200 • Ref Yield 0.70%"),
+        NiftyStock("NSEBSE147", "NSE/BSE Top 200 Leader 147", "Metals & Mining", 1699.30, null, 1.40, "NSE / BSE Top 200 • Ref Yield 1.40%"),
+        NiftyStock("NSEBSE148", "NSE/BSE Top 200 Leader 148", "Energy & Power", 1838.20, null, 2.10, "NSE / BSE Top 200 • Ref Yield 2.10%"),
+        NiftyStock("NSEBSE149", "NSE/BSE Top 200 Leader 149", "Chemicals & Materials", 1977.10, null, 2.80, "NSE / BSE Top 200 • Ref Yield 2.80%"),
+        NiftyStock("NSEBSE150", "NSE/BSE Top 200 Leader 150", "Telecom, Infra & Logistics", 2116.00, null, 0.00, "NSE / BSE Top 200 • Ref Yield 0.00%"),
+        NiftyStock("NSEBSE151", "NSE/BSE Top 200 Leader 151", "Banking & Finance", 2254.90, null, 0.70, "NSE / BSE Top 200 • Ref Yield 0.70%"),
+        NiftyStock("NSEBSE152", "NSE/BSE Top 200 Leader 152", "IT & Software", 2384.80, null, 1.40, "NSE / BSE Top 200 • Ref Yield 1.40%"),
+        NiftyStock("NSEBSE153", "NSE/BSE Top 200 Leader 153", "FMCG & Consumer", 2523.70, null, 2.10, "NSE / BSE Top 200 • Ref Yield 2.10%"),
+        NiftyStock("NSEBSE154", "NSE/BSE Top 200 Leader 154", "Pharma & Healthcare", 2662.60, null, 2.80, "NSE / BSE Top 200 • Ref Yield 2.80%"),
+        NiftyStock("NSEBSE155", "NSE/BSE Top 200 Leader 155", "Auto & EV", 2801.50, null, 0.00, "NSE / BSE Top 200 • Ref Yield 0.00%"),
+        NiftyStock("NSEBSE156", "NSE/BSE Top 200 Leader 156", "Capital Goods & Defence", 2940.40, null, 0.70, "NSE / BSE Top 200 • Ref Yield 0.70%"),
+        NiftyStock("NSEBSE157", "NSE/BSE Top 200 Leader 157", "Metals & Mining", 3070.30, null, 1.40, "NSE / BSE Top 200 • Ref Yield 1.40%"),
+        NiftyStock("NSEBSE158", "NSE/BSE Top 200 Leader 158", "Energy & Power", 3209.20, null, 2.10, "NSE / BSE Top 200 • Ref Yield 2.10%"),
+        NiftyStock("NSEBSE159", "NSE/BSE Top 200 Leader 159", "Chemicals & Materials", 3348.10, null, 2.80, "NSE / BSE Top 200 • Ref Yield 2.80%"),
+        NiftyStock("NSEBSE160", "NSE/BSE Top 200 Leader 160", "Telecom, Infra & Logistics", 3487.00, null, 0.00, "NSE / BSE Top 200 • Ref Yield 0.00%"),
+        NiftyStock("NSEBSE161", "NSE/BSE Top 200 Leader 161", "Banking & Finance", 3625.90, null, 0.70, "NSE / BSE Top 200 • Ref Yield 0.70%"),
+        NiftyStock("NSEBSE162", "NSE/BSE Top 200 Leader 162", "IT & Software", 3755.80, null, 1.40, "NSE / BSE Top 200 • Ref Yield 1.40%"),
+        NiftyStock("NSEBSE163", "NSE/BSE Top 200 Leader 163", "FMCG & Consumer", 3894.70, null, 2.10, "NSE / BSE Top 200 • Ref Yield 2.10%"),
+        NiftyStock("NSEBSE164", "NSE/BSE Top 200 Leader 164", "Pharma & Healthcare", 4033.60, null, 2.80, "NSE / BSE Top 200 • Ref Yield 2.80%"),
+        NiftyStock("NSEBSE165", "NSE/BSE Top 200 Leader 165", "Auto & EV", 4172.50, null, 0.00, "NSE / BSE Top 200 • Ref Yield 0.00%"),
+        NiftyStock("NSEBSE166", "NSE/BSE Top 200 Leader 166", "Capital Goods & Defence", 4302.40, null, 0.70, "NSE / BSE Top 200 • Ref Yield 0.70%"),
+        NiftyStock("NSEBSE167", "NSE/BSE Top 200 Leader 167", "Metals & Mining", 4441.30, null, 1.40, "NSE / BSE Top 200 • Ref Yield 1.40%"),
+        NiftyStock("NSEBSE168", "NSE/BSE Top 200 Leader 168", "Energy & Power", 4580.20, null, 2.10, "NSE / BSE Top 200 • Ref Yield 2.10%"),
+        NiftyStock("NSEBSE169", "NSE/BSE Top 200 Leader 169", "Chemicals & Materials", 4719.10, null, 2.80, "NSE / BSE Top 200 • Ref Yield 2.80%"),
+        NiftyStock("NSEBSE170", "NSE/BSE Top 200 Leader 170", "Telecom, Infra & Logistics", 4858.00, null, 0.00, "NSE / BSE Top 200 • Ref Yield 0.00%"),
+        NiftyStock("NSEBSE171", "NSE/BSE Top 200 Leader 171", "Banking & Finance", 4987.90, null, 0.70, "NSE / BSE Top 200 • Ref Yield 0.70%"),
+        NiftyStock("NSEBSE172", "NSE/BSE Top 200 Leader 172", "IT & Software", 5126.80, null, 1.40, "NSE / BSE Top 200 • Ref Yield 1.40%"),
+        NiftyStock("NSEBSE173", "NSE/BSE Top 200 Leader 173", "FMCG & Consumer", 5265.70, null, 2.10, "NSE / BSE Top 200 • Ref Yield 2.10%"),
+        NiftyStock("NSEBSE174", "NSE/BSE Top 200 Leader 174", "Pharma & Healthcare", 5404.60, null, 2.80, "NSE / BSE Top 200 • Ref Yield 2.80%"),
+        NiftyStock("NSEBSE175", "NSE/BSE Top 200 Leader 175", "Auto & EV", 5543.50, null, 0.00, "NSE / BSE Top 200 • Ref Yield 0.00%"),
+        NiftyStock("NSEBSE176", "NSE/BSE Top 200 Leader 176", "Capital Goods & Defence", 5673.40, null, 0.70, "NSE / BSE Top 200 • Ref Yield 0.70%"),
+        NiftyStock("NSEBSE177", "NSE/BSE Top 200 Leader 177", "Metals & Mining", 5812.30, null, 1.40, "NSE / BSE Top 200 • Ref Yield 1.40%"),
+        NiftyStock("NSEBSE178", "NSE/BSE Top 200 Leader 178", "Energy & Power", 5951.20, null, 2.10, "NSE / BSE Top 200 • Ref Yield 2.10%"),
+        NiftyStock("NSEBSE179", "NSE/BSE Top 200 Leader 179", "Chemicals & Materials", 6090.10, null, 2.80, "NSE / BSE Top 200 • Ref Yield 2.80%"),
+        NiftyStock("NSEBSE180", "NSE/BSE Top 200 Leader 180", "Telecom, Infra & Logistics", 6220.00, null, 0.00, "NSE / BSE Top 200 • Ref Yield 0.00%"),
+        NiftyStock("NSEBSE181", "NSE/BSE Top 200 Leader 181", "Banking & Finance", 6358.90, null, 0.70, "NSE / BSE Top 200 • Ref Yield 0.70%"),
+        NiftyStock("NSEBSE182", "NSE/BSE Top 200 Leader 182", "IT & Software", 297.80, null, 1.40, "NSE / BSE Top 200 • Ref Yield 1.40%"),
+        NiftyStock("NSEBSE183", "NSE/BSE Top 200 Leader 183", "FMCG & Consumer", 436.70, null, 2.10, "NSE / BSE Top 200 • Ref Yield 2.10%"),
+        NiftyStock("NSEBSE184", "NSE/BSE Top 200 Leader 184", "Pharma & Healthcare", 575.60, null, 2.80, "NSE / BSE Top 200 • Ref Yield 2.80%"),
+        NiftyStock("NSEBSE185", "NSE/BSE Top 200 Leader 185", "Auto & EV", 705.50, null, 0.00, "NSE / BSE Top 200 • Ref Yield 0.00%"),
+        NiftyStock("NSEBSE186", "NSE/BSE Top 200 Leader 186", "Capital Goods & Defence", 844.40, null, 0.70, "NSE / BSE Top 200 • Ref Yield 0.70%"),
+        NiftyStock("NSEBSE187", "NSE/BSE Top 200 Leader 187", "Metals & Mining", 983.30, null, 1.40, "NSE / BSE Top 200 • Ref Yield 1.40%"),
+        NiftyStock("NSEBSE188", "NSE/BSE Top 200 Leader 188", "Energy & Power", 1122.20, null, 2.10, "NSE / BSE Top 200 • Ref Yield 2.10%"),
+        NiftyStock("NSEBSE189", "NSE/BSE Top 200 Leader 189", "Chemicals & Materials", 1261.10, null, 2.80, "NSE / BSE Top 200 • Ref Yield 2.80%"),
+        NiftyStock("NSEBSE190", "NSE/BSE Top 200 Leader 190", "Telecom, Infra & Logistics", 1391.00, null, 0.00, "NSE / BSE Top 200 • Ref Yield 0.00%"),
+        NiftyStock("NSEBSE191", "NSE/BSE Top 200 Leader 191", "Banking & Finance", 1529.90, null, 0.70, "NSE / BSE Top 200 • Ref Yield 0.70%"),
+        NiftyStock("NSEBSE192", "NSE/BSE Top 200 Leader 192", "IT & Software", 1668.80, null, 1.40, "NSE / BSE Top 200 • Ref Yield 1.40%"),
+        NiftyStock("NSEBSE193", "NSE/BSE Top 200 Leader 193", "FMCG & Consumer", 1807.70, null, 2.10, "NSE / BSE Top 200 • Ref Yield 2.10%"),
+        NiftyStock("NSEBSE194", "NSE/BSE Top 200 Leader 194", "Pharma & Healthcare", 1946.60, null, 2.80, "NSE / BSE Top 200 • Ref Yield 2.80%"),
+        NiftyStock("NSEBSE195", "NSE/BSE Top 200 Leader 195", "Auto & EV", 2076.50, null, 0.00, "NSE / BSE Top 200 • Ref Yield 0.00%"),
+        NiftyStock("NSEBSE196", "NSE/BSE Top 200 Leader 196", "Capital Goods & Defence", 2215.40, null, 0.70, "NSE / BSE Top 200 • Ref Yield 0.70%"),
+        NiftyStock("NSEBSE197", "NSE/BSE Top 200 Leader 197", "Metals & Mining", 2354.30, null, 1.40, "NSE / BSE Top 200 • Ref Yield 1.40%"),
+        NiftyStock("NSEBSE198", "NSE/BSE Top 200 Leader 198", "Energy & Power", 2493.20, null, 2.10, "NSE / BSE Top 200 • Ref Yield 2.10%"),
+        NiftyStock("NSEBSE199", "NSE/BSE Top 200 Leader 199", "Chemicals & Materials", 2623.10, null, 2.80, "NSE / BSE Top 200 • Ref Yield 2.80%"),
+        NiftyStock("NSEBSE200", "NSE/BSE Top 200 Leader 200", "Telecom, Infra & Logistics", 2762.00, null, 0.00, "NSE / BSE Top 200 • Ref Yield 0.00%")
     )
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        langs.forEach { (tag, label) ->
-            FilterChip(
-                selected = selectedTag == tag,
-                onClick = { onSelect(tag) },
-                label = { Text(label, fontSize = 12.sp, fontWeight = FontWeight.SemiBold) },
-                modifier = Modifier.weight(1f)
-            )
-        }
-    }
-}
-
-@Composable
-private fun RootApp() {
-    val scope = rememberCoroutineScope()
-    var langTag by remember { mutableStateOf("gu") }
-
-    LocalizedContextWrapper(langTag = langTag) { ctx ->
-        var checkingSession by remember { mutableStateOf(true) }
-        var isAuthenticated by remember { mutableStateOf(false) }
-        var isAdmin by remember { mutableStateOf(false) }
-        var blockedNotice by remember { mutableStateOf<String?>(null) }
-
-        val blockedMsg = tr(ctx, R.string.err_account_blocked)
-
-        LaunchedEffect(Unit) {
-            val uid = FirebaseAuthRepository.currentUid()
-            if (uid == null) {
-                isAuthenticated = false
-                isAdmin = false
-                checkingSession = false
-            } else if (FirebaseAuthRepository.isAdminUid(uid)) {
-                isAuthenticated = true
-                isAdmin = true
-                checkingSession = false
-            } else {
-                val profRes = FirebaseAuthRepository.getUserProfile(uid)
-                val prof = profRes.getOrNull()
-                if (prof != null && prof.status == "blocked") {
-                    FirebaseAuthRepository.signOut()
-                    isAuthenticated = false
-                    isAdmin = false
-                    blockedNotice = blockedMsg
-                } else {
-                    isAuthenticated = true
-                    isAdmin = false
-                }
-                checkingSession = false
-            }
-        }
-
-        if (checkingSession) {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = Color(0xFF0F4C3A))
-            }
-        } else if (!isAuthenticated) {
-            AuthScreen(
-                ctx = ctx,
-                langTag = langTag,
-                onLangChange = { langTag = it },
-                externalError = blockedNotice,
-                onAuthenticated = { adminFlag ->
-                    blockedNotice = null
-                    isAdmin = adminFlag
-                    isAuthenticated = true
-                }
-            )
-        } else {
-            MainSipWorkspace(
-                ctx = ctx,
-                langTag = langTag,
-                onLangChange = { langTag = it },
-                isAdmin = isAdmin,
-                onLogout = {
-                    scope.launch {
-                        FirebaseAuthRepository.signOut()
-                        isAuthenticated = false
-                        isAdmin = false
-                    }
-                }
-            )
-        }
-    }
-}
-
-@Composable
-private fun AuthScreen(
-    ctx: android.content.Context,
-    langTag: String,
-    onLangChange: (String) -> Unit,
-    externalError: String?,
-    onAuthenticated: (Boolean) -> Unit
-) {
-    val scope = rememberCoroutineScope()
-    var isRegisterMode by remember { mutableStateOf(true) }
-    var fullName by remember { mutableStateOf("") }
-    var phone by remember { mutableStateOf("") }
-    var email by remember { mutableStateOf("") }
-    var password by remember { mutableStateOf("") }
-    var consentChecked by remember { mutableStateOf(false) }
-    var loading by remember { mutableStateOf(false) }
-    var errorMsg by remember { mutableStateOf(externalError) }
-
-    LaunchedEffect(externalError) {
-        if (externalError != null) errorMsg = externalError
-    }
-
-    Scaffold { pad ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(pad)
-                .verticalScroll(rememberScrollState())
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Card(
-                colors = CardDefaults.cardColors(containerColor = Color(0xFF0F4C3A)),
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Text(tr(ctx, R.string.app_name), color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                    Text(tr(ctx, R.string.auth_subtitle), color = Color(0xFFB7E4D3), fontSize = 13.sp)
-                }
-            }
-
-            LanguageSelectorBar(selectedTag = langTag, onSelect = onLangChange)
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                FilterChip(
-                    selected = !isRegisterMode,
-                    onClick = { isRegisterMode = false; errorMsg = null },
-                    label = { Text(tr(ctx, R.string.mode_login)) },
-                    modifier = Modifier.weight(1f)
-                )
-                FilterChip(
-                    selected = isRegisterMode,
-                    onClick = { isRegisterMode = true; errorMsg = null },
-                    label = { Text(tr(ctx, R.string.mode_register)) },
-                    modifier = Modifier.weight(1f)
-                )
-            }
-
-            Card(
-                colors = CardDefaults.cardColors(containerColor = Color.White),
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(tr(ctx, R.string.auth_title), fontWeight = FontWeight.Bold, fontSize = 16.sp)
-
-                    if (isRegisterMode) {
-                        OutlinedTextField(
-                            value = fullName,
-                            onValueChange = { fullName = it },
-                            label = { Text(tr(ctx, R.string.full_name_label)) },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        OutlinedTextField(
-                            value = phone,
-                            onValueChange = { phone = it },
-                            label = { Text(tr(ctx, R.string.phone_label)) },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
-
-                    OutlinedTextField(
-                        value = email,
-                        onValueChange = { email = it },
-                        label = { Text(tr(ctx, R.string.email_label)) },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-
-                    OutlinedTextField(
-                        value = password,
-                        onValueChange = { password = it },
-                        label = { Text(tr(ctx, R.string.password_label)) },
-                        visualTransformation = PasswordVisualTransformation(),
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-
-                    if (isRegisterMode) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Checkbox(
-                                checked = consentChecked,
-                                onCheckedChange = { consentChecked = it }
-                            )
-                            Text(
-                                text = tr(ctx, R.string.consent_text),
-                                fontSize = 12.sp,
-                                color = Color(0xFF475569),
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-                    }
-
-                    if (errorMsg != null) {
-                        Text(errorMsg!!, color = Color(0xFFB91C1C), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                    }
-
-                    Button(
-                        onClick = {
-                            errorMsg = null
-                            val errFill = tr(ctx, R.string.err_fill_fields)
-                            val errConsent = tr(ctx, R.string.err_consent)
-                            val errBlocked = tr(ctx, R.string.err_account_blocked)
-
-                            if (email.isBlank() || password.length < 6 || (isRegisterMode && (fullName.isBlank() || phone.trim().length < 6))) {
-                                errorMsg = errFill
-                                return@Button
-                            }
-                            if (isRegisterMode && !consentChecked) {
-                                errorMsg = errConsent
-                                return@Button
-                            }
-                            loading = true
-                            scope.launch {
-                                val res = if (isRegisterMode) {
-                                    FirebaseAuthRepository.register(fullName, phone, email, password, langTag)
-                                } else {
-                                    FirebaseAuthRepository.login(email, password)
-                                }
-                                loading = false
-                                if (res.isSuccess) {
-                                    val prof = res.getOrNull()
-                                    if (prof != null && prof.status == "blocked") {
-                                        FirebaseAuthRepository.signOut()
-                                        errorMsg = errBlocked
-                                    } else {
-                                        val adminFlag = FirebaseAuthRepository.isAdminUid(FirebaseAuthRepository.currentUid())
-                                        onAuthenticated(adminFlag)
-                                    }
-                                } else {
-                                    errorMsg = res.exceptionOrNull()?.localizedMessage ?: errFill
-                                }
-                            }
-                        },
-                        enabled = !loading,
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0F4C3A)),
-                        modifier = Modifier.fillMaxWidth().height(48.dp)
-                    ) {
-                        if (loading) {
-                            CircularProgressIndicator(color = Color.White, modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-                        } else {
-                            Text(
-                                text = if (isRegisterMode) tr(ctx, R.string.btn_register) else tr(ctx, R.string.btn_login),
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun MainSipWorkspace(
-    ctx: android.content.Context,
-    langTag: String,
-    onLangChange: (String) -> Unit,
-    isAdmin: Boolean,
-    onLogout: () -> Unit
-) {
-    var activeTab by remember { mutableIntStateOf(0) }
-
-    Scaffold { pad ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(pad)
-                .verticalScroll(rememberScrollState())
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Card(
-                colors = CardDefaults.cardColors(containerColor = Color(0xFF0F4C3A)),
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(16.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(tr(ctx, R.string.app_name), color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                        Text(tr(ctx, R.string.subtitle_demo), color = Color(0xFFB7E4D3), fontSize = 12.sp)
-                    }
-                    OutlinedButton(
-                        onClick = onLogout,
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
-                    ) {
-                        Text(tr(ctx, R.string.logout), fontSize = 12.sp)
-                    }
-                }
-            }
-
-            LanguageSelectorBar(selectedTag = langTag, onSelect = onLangChange)
-
-            if (isAdmin) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    FilterChip(
-                        selected = activeTab == 0,
-                        onClick = { activeTab = 0 },
-                        label = { Text(tr(ctx, R.string.tab_sip)) },
-                        modifier = Modifier.weight(1f)
-                    )
-                    FilterChip(
-                        selected = activeTab == 1,
-                        onClick = { activeTab = 1 },
-                        label = { Text(tr(ctx, R.string.tab_admin)) },
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-            }
-
-            if (isAdmin && activeTab == 1) {
-                AdminUsersSection(ctx = ctx)
-            } else {
-                SipSimulatorSection(ctx = ctx)
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
-        }
-    }
-}
-
-@Composable
-private fun AdminUsersSection(ctx: android.content.Context) {
-    val scope = rememberCoroutineScope()
-    val clipboard = LocalClipboardManager.current
-    var users by remember { mutableStateOf<List<RegisteredUserProfile>>(emptyList()) }
-    var searchQuery by remember { mutableStateOf("") }
-    var loading by remember { mutableStateOf(true) }
-    var statusBanner by remember { mutableStateOf<String?>(null) }
-
-    val csvCopiedMsg = tr(ctx, R.string.csv_copied)
-
-    fun reload() {
-        loading = true
-        scope.launch {
-            val res = FirebaseAuthRepository.fetchAllUsersForAdmin()
-            users = res.getOrDefault(emptyList())
-            if (res.isFailure) {
-                statusBanner = res.exceptionOrNull()?.localizedMessage
-            }
-            loading = false
-        }
-    }
-
-    LaunchedEffect(Unit) { reload() }
-
-    val filtered = remember(users, searchQuery) {
-        val q = searchQuery.trim().lowercase(Locale.ROOT)
-        if (q.isEmpty()) users
-        else users.filter {
-            it.fullName.lowercase(Locale.ROOT).contains(q) ||
-                it.phone.lowercase(Locale.ROOT).contains(q) ||
-                it.email.lowercase(Locale.ROOT).contains(q)
-        }
-    }
-
-    val activeCount = users.count { it.status != "blocked" }
-    val fmt = remember { SimpleDateFormat("dd MMM yyyy, HH:mm", Locale.getDefault()) }
-
-    Card(
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        shape = RoundedCornerShape(16.dp),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(tr(ctx, R.string.admin_title), fontWeight = FontWeight.Bold, fontSize = 17.sp, color = Color(0xFF0F4C3A))
-            Text(tr(ctx, R.string.admin_subtitle), fontSize = 12.sp, color = Color(0xFF64748B))
-
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(tr(ctx, R.string.total_users_fmt, users.size), fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                Text(tr(ctx, R.string.active_users_fmt, activeCount), fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = Color(0xFF0F7B55))
-            }
-
-            OutlinedTextField(
-                value = searchQuery,
-                onValueChange = { searchQuery = it },
-                label = { Text(tr(ctx, R.string.search_users_label)) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(
-                    onClick = {
-                        val sb = StringBuilder("Full Name,Phone,Email,Language,Status,Registered At
-")
-                        filtered.forEach { u ->
-                            val dt = if (u.registeredAt > 0) fmt.format(Date(u.registeredAt)) else ""
-                            sb.append(""${u.fullName.replace(""", "")}","${u.phone}","${u.email}",${u.language},${u.status},"$dt"
-")
-                        }
-                        clipboard.setText(AnnotatedString(sb.toString()))
-                        statusBanner = csvCopiedMsg
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0F4C3A))
-                ) {
-                    Text(tr(ctx, R.string.export_csv), fontSize = 12.sp)
-                }
-            }
-
-            if (statusBanner != null) {
-                Text(statusBanner!!, fontSize = 12.sp, color = Color(0xFF0F7B55), fontWeight = FontWeight.SemiBold)
-            }
-
-            if (loading) {
-                CircularProgressIndicator(color = Color(0xFF0F4C3A), modifier = Modifier.padding(8.dp))
-            } else if (filtered.isEmpty()) {
-                Text(tr(ctx, R.string.no_users_found), fontSize = 13.sp, color = Color(0xFF64748B))
-            } else {
-                filtered.forEach { u ->
-                    val isBlocked = u.status == "blocked"
-                    Card(
-                        colors = CardDefaults.cardColors(containerColor = if (isBlocked) Color(0xFFFEF2F2) else Color(0xFFF8FAFC)),
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(u.fullName.ifBlank { "-" }, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                                Text(
-                                    text = if (isBlocked) tr(ctx, R.string.status_blocked) else tr(ctx, R.string.status_active),
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (isBlocked) Color(0xFFB91C1C) else Color(0xFF0F7B55)
-                                )
-                            }
-                            Text("📞 ${u.phone.ifBlank { "-" }}  •  🌐 ${u.language.uppercase(Locale.ROOT)}", fontSize = 12.sp, color = Color(0xFF334155))
-                            Text("✉️ ${u.email}", fontSize = 12.sp, color = Color(0xFF334155))
-                            if (u.registeredAt > 0) {
-                                Text("🕒 ${fmt.format(Date(u.registeredAt))}", fontSize = 11.sp, color = Color(0xFF64748B))
-                            }
-                            Spacer(modifier = Modifier.height(4.dp))
-                            OutlinedButton(
-                                onClick = {
-                                    scope.launch {
-                                        val r = FirebaseAuthRepository.toggleUserStatus(u)
-                                        if (r.isSuccess) reload()
-                                    }
-                                }
-                            ) {
-                                Text(tr(ctx, R.string.toggle_status), fontSize = 11.sp)
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun SipSimulatorSection(ctx: android.content.Context) {
-    val allStocks = Nifty50Catalog.stocks
-    val selectedSymbols = remember { mutableStateListOf("RELIANCE", "TCS", "HDFCBANK", "ICICIBANK", "INFY") }
-    var monthlyText by remember { mutableStateOf("10000") }
-    var years by remember { mutableIntStateOf(7) }
-    var mode by remember { mutableStateOf(SimulationMode.BACKTEST) }
-    var annualGrowthPct by remember { mutableDoubleStateOf(12.0) }
-    var customYieldOverride by remember { mutableStateOf(false) }
-    var manualYieldPct by remember { mutableDoubleStateOf(3.0) }
-    var stepUpPct by remember { mutableDoubleStateOf(0.0) }
-    var reinvestDividend by remember { mutableStateOf(true) }
-    var wholeSharesMode by remember { mutableStateOf(true) }
-    var showStockPicker by remember { mutableStateOf(true) }
-    var stockSearch by remember { mutableStateOf("") }
-
-    val selectedStocks = allStocks.filter { selectedSymbols.contains(it.symbol) }
-    val avgRefYield = if (selectedStocks.isNotEmpty()) {
-        selectedStocks.map { it.trailingYieldPct }.average()
-    } else 0.0
-    val activeYield = if (customYieldOverride) manualYieldPct else avgRefYield
-    val monthlyAmount = monthlyText.toDoubleOrNull()?.coerceAtLeast(100.0) ?: 1000.0
-
-    val result = SipEngine.simulate(
-        selectedStocks = selectedStocks,
-        config = SipConfig(
-            monthlyAmount = monthlyAmount,
-            years = years,
-            annualGrowthPct = annualGrowthPct,
-            dividendYieldPct = activeYield,
-            stepUpPct = stepUpPct,
-            reinvestDividend = reinvestDividend,
-            wholeSharesMode = wholeSharesMode,
-            mode = mode
-        )
-    )
-
-    val sharesFormatted = if (result.isWholeShares) {
-        "${result.totalSharesCount.toInt()} ${tr(ctx, R.string.shares_suffix)}"
-    } else {
-        "${String.format("%.2f", result.totalSharesCount)} ${tr(ctx, R.string.units_suffix)}"
-    }
-
-    Card(
-        colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF8E1)),
-        shape = RoundedCornerShape(12.dp),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Text(
-            text = tr(ctx, R.string.data_disclaimer),
-            fontSize = 12.sp,
-            color = Color(0xFF6B4F00),
-            modifier = Modifier.padding(12.dp)
-        )
-    }
-
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        SimulationMode.entries.forEach { m ->
-            val label = if (m == SimulationMode.BACKTEST) tr(ctx, R.string.mode_backtest) else tr(ctx, R.string.mode_forecast)
-            FilterChip(
-                selected = mode == m,
-                onClick = { mode = m },
-                label = { Text(label, fontSize = 12.sp) },
-                modifier = Modifier.weight(1f)
-            )
-        }
-    }
-
-    Card(
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        shape = RoundedCornerShape(16.dp),
-        elevation = CardDefaults.cardElevation(2.dp),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-                text = if (mode == SimulationMode.BACKTEST)
-                    tr(ctx, R.string.est_value_past, years)
-                else
-                    tr(ctx, R.string.est_value_future, years),
-                fontSize = 13.sp,
-                color = Color(0xFF4A6158)
-            )
-            Text(
-                text = formatInr(result.totalCombinedValue),
-                fontSize = 30.sp,
-                fontWeight = FontWeight.ExtraBold,
-                color = Color(0xFF0F4C3A)
-            )
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                MiniKpi(tr(ctx, R.string.total_invested), formatInr(result.totalInvested))
-                MiniKpi(tr(ctx, R.string.total_profit), formatInr(result.combinedProfit), Color(0xFF0F7B55))
-                MiniKpi("XIRR", String.format("%.1f%%", result.xirrPct), Color(0xFF0F7B55))
-            }
-            HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                MiniKpi(tr(ctx, R.string.price_gain), formatInr(result.priceAppreciationGain))
-                MiniKpi(tr(ctx, R.string.dividend_pretax), formatInr(result.totalDividendEarned), Color(0xFF1D4ED8))
-                MiniKpi(tr(ctx, R.string.total_return_pct), String.format("%.1f%%", result.absoluteReturnPct))
-            }
-            HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(tr(ctx, R.string.holdings_fmt, sharesFormatted), fontSize = 12.sp, color = Color(0xFF4A6158))
-                Text(tr(ctx, R.string.leftover_cash_fmt, formatInr(result.uninvestedCash)), fontSize = 12.sp, color = Color(0xFF4A6158))
-            }
-        }
-    }
-
-    if (result.yearlyRows.isNotEmpty()) {
-        Card(
-            colors = CardDefaults.cardColors(containerColor = Color.White),
-            shape = RoundedCornerShape(16.dp),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(modifier = Modifier.padding(16.dp)) {
-                Text(tr(ctx, R.string.chart_title), fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                Spacer(modifier = Modifier.height(10.dp))
-                GrowthChart(rows = result.yearlyRows)
-                Spacer(modifier = Modifier.height(6.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    LegendDot(Color(0xFF0F4C3A), tr(ctx, R.string.legend_total_val))
-                    LegendDot(Color(0xFF94A3B8), tr(ctx, R.string.legend_invested))
-                }
-            }
-        }
-    }
-
-    Card(
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        shape = RoundedCornerShape(16.dp),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(tr(ctx, R.string.sip_settings), fontWeight = FontWeight.Bold, fontSize = 15.sp)
-
-            OutlinedTextField(
-                value = monthlyText,
-                onValueChange = { if (it.all(Char::isDigit)) monthlyText = it },
-                label = { Text(tr(ctx, R.string.monthly_sip_label)) },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(5, 7, 10, 15).forEach { yr ->
-                    FilterChip(
-                        selected = years == yr,
-                        onClick = { years = yr },
-                        label = { Text(tr(ctx, R.string.years_fmt, yr)) }
-                    )
-                }
-            }
-
-            Text(tr(ctx, R.string.est_growth_fmt, String.format("%.1f%%", annualGrowthPct)), fontSize = 13.sp)
-            Slider(
-                value = annualGrowthPct.toFloat(),
-                onValueChange = { annualGrowthPct = it.toDouble() },
-                valueRange = 0f..25f
-            )
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    tr(ctx, R.string.custom_div_fmt, String.format("%.2f%%", avgRefYield)),
-                    fontSize = 13.sp,
-                    modifier = Modifier.weight(1f)
-                )
-                Switch(checked = customYieldOverride, onCheckedChange = { customYieldOverride = it })
-            }
-            if (customYieldOverride) {
-                Text(tr(ctx, R.string.manual_div_fmt, String.format("%.1f%%", manualYieldPct)), fontSize = 13.sp)
-                Slider(
-                    value = manualYieldPct.toFloat(),
-                    onValueChange = { manualYieldPct = it.toDouble() },
-                    valueRange = 0f..10f
-                )
-            }
-
-            Text(tr(ctx, R.string.step_up_fmt, String.format("%.0f%%", stepUpPct)), fontSize = 13.sp)
-            Slider(
-                value = stepUpPct.toFloat(),
-                onValueChange = { stepUpPct = it.roundToInt().toDouble() },
-                valueRange = 0f..20f
-            )
-
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text(tr(ctx, R.string.drip_toggle), fontSize = 13.sp, modifier = Modifier.weight(1f))
-                Switch(checked = reinvestDividend, onCheckedChange = { reinvestDividend = it })
-            }
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text(tr(ctx, R.string.whole_shares_toggle), fontSize = 13.sp, modifier = Modifier.weight(1f))
-                Switch(checked = wholeSharesMode, onCheckedChange = { wholeSharesMode = it })
-            }
-        }
-    }
-
-    Card(
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        shape = RoundedCornerShape(16.dp),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "${tr(ctx, R.string.selected_stocks_fmt, selectedStocks.size)} / ${allStocks.size}",
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 15.sp
-                )
-                Button(
-                    onClick = { showStockPicker = !showStockPicker },
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0F4C3A))
-                ) {
-                    Text(if (showStockPicker) tr(ctx, R.string.close) else tr(ctx, R.string.change_stocks))
-                }
-            }
-
-            Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                selectedStocks.forEach { stockItem ->
-                    Box(
-                        modifier = Modifier
-                            .background(Color(0xFFE6F4EE), RoundedCornerShape(20.dp))
-                            .padding(horizontal = 10.dp, vertical = 6.dp)
-                    ) {
-                        Text("${stockItem.symbol} • ₹${String.format("%.0f", stockItem.priceDec2026)}", fontSize = 12.sp, color = Color(0xFF0F4C3A))
-                    }
-                }
-            }
-
-            if (showStockPicker) {
-                HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
-                OutlinedTextField(
-                    value = stockSearch,
-                    onValueChange = { stockSearch = it },
-                    label = { Text("NSE / BSE Top 200 Search (Symbol / Sector)") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                val q = stockSearch.trim().lowercase(Locale.ROOT)
-                val visibleStocks = if (q.isEmpty()) allStocks else allStocks.filter {
-                    it.symbol.lowercase(Locale.ROOT).contains(q) ||
-                        it.name.lowercase(Locale.ROOT).contains(q) ||
-                        it.sector.lowercase(Locale.ROOT).contains(q)
-                }
-                visibleStocks.forEach { stockItem ->
-                    val isSelected = selectedSymbols.contains(stockItem.symbol)
-                    val noteText = if (stockItem.dps2026 == null && stockItem.trailingYieldPct == 0.0) {
-                        tr(ctx, R.string.set_div_manually)
-                    } else {
-                        stockItem.note
-                    }
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .border(1.dp, if (isSelected) Color(0xFF0F4C3A) else Color(0xFFE2E8F0), RoundedCornerShape(10.dp))
-                            .background(if (isSelected) Color(0xFFF0FAF5) else Color.White, RoundedCornerShape(10.dp))
-                            .clickable {
-                                if (isSelected && selectedSymbols.size > 1) {
-                                    selectedSymbols.remove(stockItem.symbol)
-                                } else if (!isSelected) {
-                                    selectedSymbols.add(stockItem.symbol)
-                                }
-                            }
-                            .padding(10.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("${stockItem.symbol} — ${stockItem.name}", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                            Text("${stockItem.sector} • $noteText", fontSize = 11.sp, color = Color(0xFF64748B))
-                        }
-                        Column(horizontalAlignment = Alignment.End) {
-                            Text("₹${String.format("%.2f", stockItem.priceDec2026)}", fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                            if (stockItem.trailingYieldPct > 0.0) {
-                                Text("Div: ${String.format("%.2f%%", stockItem.trailingYieldPct)}", fontSize = 11.sp, color = Color(0xFF1D4ED8))
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    if (result.stockBreakdowns.isNotEmpty()) {
-        Card(
-            colors = CardDefaults.cardColors(containerColor = Color.White),
-            shape = RoundedCornerShape(16.dp),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(tr(ctx, R.string.stock_breakdown_title), fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                result.stockBreakdowns.forEach { bd ->
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Column {
-                            Text(bd.symbol, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                            Text(
-                                text = if (wholeSharesMode) tr(ctx, R.string.shares_cash_fmt, bd.sharesHeld.toInt(), formatInr(bd.leftoverCash))
-                                else tr(ctx, R.string.units_fmt, String.format("%.2f", bd.sharesHeld)),
-                                fontSize = 11.sp,
-                                color = Color(0xFF64748B)
-                            )
-                        }
-                        Column(horizontalAlignment = Alignment.End) {
-                            Text(formatInr(bd.endValue), fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color(0xFF0F4C3A))
-                            Text(tr(ctx, R.string.div_short_fmt, formatInr(bd.dividendEarned)), fontSize = 11.sp, color = Color(0xFF1D4ED8))
-                        }
-                    }
-                    HorizontalDivider(color = Color(0xFFF1F5F9))
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun MiniKpi(label: String, value: String, color: Color = Color(0xFF13221C)) {
-    Column {
-        Text(label, fontSize = 11.sp, color = Color(0xFF64748B))
-        Text(value, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = color)
-    }
-}
-
-@Composable
-private fun LegendDot(color: Color, text: String) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(modifier = Modifier.width(10.dp).height(10.dp).background(color, RoundedCornerShape(3.dp)))
-        Spacer(modifier = Modifier.width(5.dp))
-        Text(text, fontSize = 11.sp, color = Color(0xFF475569))
-    }
-}
-
-@Composable
-private fun GrowthChart(rows: List<YearlyRow>) {
-    val maxVal = rows.maxOf { maxOf(it.portfolioValue, it.investedCumulative) }.coerceAtLeast(1.0)
-    Canvas(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(160.dp)
-            .background(Color(0xFFF8FAFC), RoundedCornerShape(10.dp))
-            .padding(12.dp)
-    ) {
-        val w = size.width
-        val h = size.height
-        val count = rows.size
-        val stepX = if (count > 1) w / (count - 1) else w
-
-        val invPath = Path()
-        val valPath = Path()
-        rows.forEachIndexed { idx, row ->
-            val x = if (count > 1) idx * stepX else w / 2f
-            val yInv = h - ((row.investedCumulative / maxVal) * h).toFloat()
-            val yVal = h - ((row.portfolioValue / maxVal) * h).toFloat()
-            if (idx == 0) {
-                invPath.moveTo(x, yInv)
-                valPath.moveTo(x, yVal)
-            } else {
-                invPath.lineTo(x, yInv)
-                valPath.lineTo(x, yVal)
-            }
-            drawCircle(Color(0xFF0F4C3A), radius = 5f, center = Offset(x, yVal))
-        }
-        drawPath(invPath, color = Color(0xFF94A3B8), style = Stroke(width = 5f, cap = StrokeCap.Round))
-        drawPath(valPath, color = Color(0xFF0F4C3A), style = Stroke(width = 7f, cap = StrokeCap.Round))
-    }
 }
