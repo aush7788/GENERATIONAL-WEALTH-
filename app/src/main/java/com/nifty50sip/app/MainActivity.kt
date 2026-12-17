@@ -36,6 +36,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -411,7 +412,7 @@ private fun MainSipWorkspace(
     isAdmin: Boolean,
     onLogout: () -> Unit
 ) {
-    var activeTab by remember { mutableIntStateOf(0) } // 0 = SIP, 1 = Admin (only when isAdmin)
+    var activeTab by remember { mutableIntStateOf(0) }
 
     Scaffold { pad ->
         Column(
@@ -541,12 +542,10 @@ private fun AdminUsersSection() {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(
                     onClick = {
-                        val sb = StringBuilder("Full Name,Phone,Email,Language,Status,Registered At
-")
+                        val sb = StringBuilder("Full Name,Phone,Email,Language,Status,Registered At\n")
                         filtered.forEach { u ->
                             val dt = if (u.registeredAt > 0) fmt.format(Date(u.registeredAt)) else ""
-                            sb.append(""${u.fullName.replace(""", "")}","${u.phone}","${u.email}",${u.language},${u.status},"$dt"
-")
+                            sb.append("\"${u.fullName.replace("\"", "")}\",\"${u.phone}\",\"${u.email}\",${u.language},${u.status},\"$dt\"\n")
                         }
                         clipboard.setText(AnnotatedString(sb.toString()))
                         statusBanner = csvCopiedMsg
@@ -834,22 +833,26 @@ private fun SipSimulatorSection() {
             }
 
             Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                selectedStocks.forEach { st ->
+                selectedStocks.forEach { stockItem ->
                     Box(
                         modifier = Modifier
                             .background(Color(0xFFE6F4EE), RoundedCornerShape(20.dp))
                             .padding(horizontal = 10.dp, vertical = 6.dp)
                     ) {
-                        Text("${st.symbol} • ₹${String.format("%.0f", st.priceDec2026)}", fontSize = 12.sp, color = Color(0xFF0F4C3A))
+                        Text("${stockItem.symbol} • ₹${String.format("%.0f", stockItem.priceDec2026)}", fontSize = 12.sp, color = Color(0xFF0F4C3A))
                     }
                 }
             }
 
             if (showStockPicker) {
                 HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
-                allStocks.forEach { st ->
-                    val isSelected = selectedSymbols.contains(st.symbol)
-                    val subtitleNote = if (st.dps2026 == null && st.trailingYieldPct == 0.0) stringResource(R.string.set_div_manually) else st.note
+                allStocks.forEach { stockItem ->
+                    val isSelected = selectedSymbols.contains(stockItem.symbol)
+                    val noteText = if (stockItem.dps2026 == null && stockItem.trailingYieldPct == 0.0) {
+                        stringResource(R.string.set_div_manually)
+                    } else {
+                        stockItem.note
+                    }
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -857,9 +860,9 @@ private fun SipSimulatorSection() {
                             .background(if (isSelected) Color(0xFFF0FAF5) else Color.White, RoundedCornerShape(10.dp))
                             .clickable {
                                 if (isSelected && selectedSymbols.size > 1) {
-                                    selectedSymbols.remove(st.symbol)
+                                    selectedSymbols.remove(stockItem.symbol)
                                 } else if (!isSelected) {
-                                    selectedSymbols.add(st.symbol)
+                                    selectedSymbols.add(stockItem.symbol)
                                 }
                             }
                             .padding(10.dp),
@@ -867,13 +870,13 @@ private fun SipSimulatorSection() {
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("${st.symbol} — ${st.name}", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                            Text("${st.sector} • $subtitleNote", fontSize = 11.sp, color = Color(0xFF64748B))
+                            Text("${stockItem.symbol} — ${stockItem.name}", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                            Text("${stockItem.sector} • $noteText", fontSize = 11.sp, color = Color(0xFF64748B))
                         }
                         Column(horizontalAlignment = Alignment.End) {
-                            Text("₹${String.format("%.2f", st.priceDec2026)}", fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                            if (st.trailingYieldPct > 0.0) {
-                                Text("Div: ${String.format("%.2f%%", st.trailingYieldPct)}", fontSize = 11.sp, color = Color(0xFF1D4ED8))
+                            Text("₹${String.format("%.2f", stockItem.priceDec2026)}", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            if (stockItem.trailingYieldPct > 0.0) {
+                                Text("Div: ${String.format("%.2f%%", stockItem.trailingYieldPct)}", fontSize = 11.sp, color = Color(0xFF1D4ED8))
                             }
                         }
                     }
