@@ -558,12 +558,10 @@ private fun AdminUsersSection(ctx: android.content.Context) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(
                     onClick = {
-                        val sb = StringBuilder("Full Name,Phone,Email,Language,Status,Registered At
-")
+                        val sb = StringBuilder("Full Name,Phone,Email,Language,Status,Registered At\n")
                         filtered.forEach { u ->
                             val dt = if (u.registeredAt > 0) fmt.format(Date(u.registeredAt)) else ""
-                            sb.append(""${u.fullName.replace(""", "")}","${u.phone}","${u.email}",${u.language},${u.status},"$dt"
-")
+                            sb.append("\"${u.fullName.replace("\"", "")}\",\"${u.phone}\",\"${u.email}\",${u.language},${u.status},\"$dt\"\n")
                         }
                         clipboard.setText(AnnotatedString(sb.toString()))
                         statusBanner = csvCopiedMsg
