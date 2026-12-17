@@ -1,5 +1,6 @@
 package com.nifty50sip.app
 
+import android.app.DatePickerDialog
 import android.content.res.Configuration
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -128,8 +129,12 @@ private fun LocalizedContextWrapper(
 }
 
 private fun tr(ctx: android.content.Context, resId: Int, vararg args: Any): String {
-    val raw = ctx.resources.getString(resId)
-    return if (args.isEmpty()) raw else String.format(Locale.getDefault(), raw, *args)
+    return try {
+        val raw = ctx.resources.getString(resId)
+        if (args.isEmpty()) raw else String.format(Locale.getDefault(), raw, *args)
+    } catch (_: Exception) {
+        ""
+    }
 }
 
 private fun formatInr(value: Double): String {
@@ -174,7 +179,7 @@ private fun RootApp() {
         var isAdmin by remember { mutableStateOf(false) }
         var blockedNotice by remember { mutableStateOf<String?>(null) }
 
-        val blockedMsg = tr(ctx, R.string.err_account_blocked)
+        val blockedMsg = tr(ctx, R.string.err_account_blocked).ifBlank { "Account is blocked." }
 
         LaunchedEffect(Unit) {
             val uid = FirebaseAuthRepository.currentUid()
@@ -630,14 +635,25 @@ private fun AdminUsersSection(ctx: android.content.Context) {
 private fun SipSimulatorSection(ctx: android.content.Context) {
     val allStocks = Nifty50Catalog.stocks
     val selectedSymbols = remember { mutableStateListOf("RELIANCE", "TCS", "HDFCBANK", "ICICIBANK", "INFY") }
-    var monthlyText by remember { mutableStateOf("10000") }
-    var years by remember { mutableIntStateOf(7) }
-    var mode by remember { mutableStateOf(SimulationMode.BACKTEST) }
-    var annualGrowthPct by remember { mutableDoubleStateOf(12.0) }
+    var monthlyText by remember { mutableStateOf("25000") }
+
+    var startYear by remember { mutableIntStateOf(2022) }
+    var startMonth by remember { mutableIntStateOf(3) } // 0-indexed: 3 = April
+    var startDay by remember { mutableIntStateOf(5) }
+
+    var endYear by remember { mutableIntStateOf(2040) }
+    var endMonth by remember { mutableIntStateOf(2) } // 2 = March
+    var endDay by remember { mutableIntStateOf(31) }
+
+    val totalMonthsToEnd = ((endYear - startYear) * 12 + (endMonth - startMonth)).coerceAtLeast(1)
+    val years = (totalMonthsToEnd / 12.0).roundToInt().coerceAtLeast(1)
+
+    var mode by remember { mutableStateOf(SimulationMode.FORECAST) }
+    var annualGrowthPct by remember { mutableDoubleStateOf(15.0) }
     var customYieldOverride by remember { mutableStateOf(false) }
-    var manualYieldPct by remember { mutableDoubleStateOf(3.0) }
+    var manualYieldPct by remember { mutableDoubleStateOf(1.5) }
     var stepUpPct by remember { mutableDoubleStateOf(0.0) }
-    var reinvestDividend by remember { mutableStateOf(true) }
+    var reinvestDividend by remember { mutableStateOf(false) }
     var wholeSharesMode by remember { mutableStateOf(true) }
     var showStockPicker by remember { mutableStateOf(true) }
     var stockSearch by remember { mutableStateOf("") }
@@ -772,7 +788,7 @@ private fun SipSimulatorSection(ctx: android.content.Context) {
                 }
                 result.yearlyRows.forEach { yrRow ->
                     val yrReturn = yrRow.portfolioValue - yrRow.investedCumulative
-                    val calYr = if (mode == SimulationMode.BACKTEST) 2021 + yrRow.year else 2026 + yrRow.year
+                    val calYr = if (mode == SimulationMode.BACKTEST) startYear + yrRow.year - 1 else endYear - years + yrRow.year
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -823,11 +839,62 @@ private fun SipSimulatorSection(ctx: android.content.Context) {
                 modifier = Modifier.fillMaxWidth()
             )
 
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedButton(
+                    onClick = {
+                        DatePickerDialog(
+                            ctx,
+                            { _, y, m, d ->
+                                startYear = y; startMonth = m; startDay = d
+                            },
+                            startYear, startMonth, startDay
+                        ).show()
+                    },
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text(
+                        text = "Start: %02d/%02d/%d".format(startDay, startMonth + 1, startYear),
+                        fontSize = 11.sp
+                    )
+                }
+                OutlinedButton(
+                    onClick = {
+                        DatePickerDialog(
+                            ctx,
+                            { _, y, m, d ->
+                                endYear = y; endMonth = m; endDay = d
+                            },
+                            endYear, endMonth, endDay
+                        ).show()
+                    },
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text(
+                        text = "End: %02d/%02d/%d".format(endDay, endMonth + 1, endYear),
+                        fontSize = 11.sp
+                    )
+                }
+            }
+
+            Text(
+                text = "Period: $totalMonthsToEnd months (~$years yrs)",
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = Color(0xFF0F4C3A)
+            )
+
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(5, 7, 10, 15).forEach { yr ->
                     FilterChip(
                         selected = years == yr,
-                        onClick = { years = yr },
+                        onClick = {
+                            endYear = startYear + yr
+                            endMonth = startMonth
+                            endDay = startDay
+                        },
                         label = { Text(tr(ctx, R.string.years_fmt, yr)) }
                     )
                 }
