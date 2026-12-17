@@ -743,48 +743,61 @@ private fun SipSimulatorSection(ctx: android.content.Context) {
             shape = RoundedCornerShape(16.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
-            Column(modifier = Modifier.padding(16.dp)) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(tr(ctx, R.string.chart_title), fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                Spacer(modifier = Modifier.height(10.dp))
                 GrowthChart(rows = result.yearlyRows)
-                Spacer(modifier = Modifier.height(6.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     LegendDot(Color(0xFF0F4C3A), tr(ctx, R.string.legend_total_val))
                     LegendDot(Color(0xFF94A3B8), tr(ctx, R.string.legend_invested))
                 }
-            }
-        }
-    }if (result.yearlyRows.isNotEmpty()) {
-        Card(
-            colors = CardDefaults.cardColors(containerColor = Color.White),
-            shape = RoundedCornerShape(16.dp),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+
+                HorizontalDivider(modifier = Modifier.padding(vertical = 6.dp))
                 Text(
-                    text = "Year-by-Year Schedule (2022 → Future)",
+                    text = "Year-wise Investment & Return Table",
                     fontWeight = FontWeight.Bold,
-                    fontSize = 15.sp,
+                    fontSize = 14.sp,
                     color = Color(0xFF0F4C3A)
                 )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(Color(0xFFF1F5F9), RoundedCornerShape(8.dp))
+                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text("Year", fontWeight = FontWeight.Bold, fontSize = 11.sp, modifier = Modifier.weight(0.7f))
+                    Text("Invested", fontWeight = FontWeight.Bold, fontSize = 11.sp, modifier = Modifier.weight(1.1f))
+                    Text("Return", fontWeight = FontWeight.Bold, fontSize = 11.sp, modifier = Modifier.weight(1.1f))
+                    Text("Value", fontWeight = FontWeight.Bold, fontSize = 11.sp, modifier = Modifier.weight(1.1f))
+                }
                 result.yearlyRows.forEach { yrRow ->
+                    val yrReturn = yrRow.portfolioValue - yrRow.investedCumulative
+                    val calYr = if (mode == SimulationMode.BACKTEST) 2021 + yrRow.year else 2026 + yrRow.year
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 8.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("Year ${yrRow.year}", fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                            Text(
-                                text = "Inv: ${formatInr(yrRow.investedCumulative)} • Div: ${formatInr(yrRow.dividendCumulative)}",
-                                fontSize = 11.sp,
-                                color = Color(0xFF64748B)
-                            )
+                        Column(modifier = Modifier.weight(0.7f)) {
+                            Text("Y${yrRow.year}", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            Text("$calYr", fontSize = 10.sp, color = Color(0xFF64748B))
                         }
+                        Text(formatInr(yrRow.investedCumulative), fontSize = 11.sp, modifier = Modifier.weight(1.1f))
+                        Text(
+                            text = formatInr(yrReturn),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (yrReturn >= 0) Color(0xFF0F7B55) else Color(0xFFB91C1C),
+                            modifier = Modifier.weight(1.1f)
+                        )
                         Text(
                             text = formatInr(yrRow.portfolioValue),
+                            fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 13.sp,
-                            color = Color(0xFF0F4C3A)
+                            color = Color(0xFF0F4C3A),
+                            modifier = Modifier.weight(1.1f)
                         )
                     }
                     HorizontalDivider(color = Color(0xFFF1F5F9))
