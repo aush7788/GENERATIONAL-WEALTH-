@@ -754,6 +754,43 @@ private fun SipSimulatorSection(ctx: android.content.Context) {
                 }
             }
         }
+    }if (result.yearlyRows.isNotEmpty()) {
+        Card(
+            colors = CardDefaults.cardColors(containerColor = Color.White),
+            shape = RoundedCornerShape(16.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = "Year-by-Year Schedule (2022 → Future)",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 15.sp,
+                    color = Color(0xFF0F4C3A)
+                )
+                result.yearlyRows.forEach { yrRow ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Year ${yrRow.year}", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            Text(
+                                text = "Inv: ${formatInr(yrRow.investedCumulative)} • Div: ${formatInr(yrRow.dividendCumulative)}",
+                                fontSize = 11.sp,
+                                color = Color(0xFF64748B)
+                            )
+                        }
+                        Text(
+                            text = formatInr(yrRow.portfolioValue),
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 13.sp,
+                            color = Color(0xFF0F4C3A)
+                        )
+                    }
+                    HorizontalDivider(color = Color(0xFFF1F5F9))
+                }
+            }
+        }
     }
 
     Card(
