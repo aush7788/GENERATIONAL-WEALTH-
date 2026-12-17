@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "125954006274",
+    "project_id": "equity-sip-8cbf4",
+    "storage_bucket": "equity-sip-8cbf4.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:125954006274:android:e31de5d62a7009d8c3361b",
+        "android_client_info": {
+          "package_name": "com.nifty50sip.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCsIOEmFs8y1j16zSgWgbS3Qhe5TKCzQek"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
